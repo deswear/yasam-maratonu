@@ -723,7 +723,11 @@ window.YasamDunya = window.YasamDunya || {};
         this.ending = d.ending || null;
         if (d.px !== null && d.py !== null) {
           this.player.x = d.px; this.player.y = d.py;
+          if (this.world.isInWater(this.player.x, this.player.y)) {
+            this.player.x = 2062; this.player.y = 1525;
+          }
           this.world.resolveCollisions(this.player, false);
+          this.cam.x = this.player.x; this.cam.y = this.player.y; this.interpPrev = null;
         }
         this.homePlayer.color = this.player.color;
       } catch (_) {}
@@ -955,9 +959,9 @@ window.YasamDunya = window.YasamDunya || {};
         const ry = this.player.y + Math.sin(this.player.angle + Math.PI / 2) * 32;
         const lx = this.player.x + Math.cos(this.player.angle - Math.PI / 2) * 32;
         const ly = this.player.y + Math.sin(this.player.angle - Math.PI / 2) * 32;
-        if (!this.world.isInWater(rx, ry)) {
+        if (!this.world.isInWater(rx, ry) && !this.world.isInsideBuilding(rx, ry, 18)) {
           this.player.x = rx; this.player.y = ry;
-        } else if (!this.world.isInWater(lx, ly)) {
+        } else if (!this.world.isInWater(lx, ly) && !this.world.isInsideBuilding(lx, ly, 18)) {
           this.player.x = lx; this.player.y = ly;
         }
         this.world.resolveCollisions(this.player, false);
@@ -1232,7 +1236,7 @@ window.YasamDunya = window.YasamDunya || {};
       const bonusMult = (this.inventory.has('sisyphus') ? 1.4 : 1.0) * (this.uniCerts.has('cert_fin') ? 1.25 : 1.0);
       const evMult = this.dailyEventIdx === 2 ? 1.5 : 1.0;
       const pay = Math.round((80 + this.level * 18) * career.bonus * bonusMult * evMult);
-      this.energy -= 22; this.hunger = Math.max(0, this.hunger - 14);
+      this.energy = Math.max(0, this.energy - 22); this.hunger = Math.max(0, this.hunger - 14);
       this.timeMinutes += 120; this.money += pay; this.addXp(30);
       this.audio.coin();
       this.popup(p.x, p.y - 34, `+₺${pay} (${career.title}) 💼`, '#facc15');
@@ -1245,7 +1249,7 @@ window.YasamDunya = window.YasamDunya || {};
       if (this.energy < 12) { this.say(this.player, 'Kurye teslimatı için biraz enerji lazım!', 2.2); return; }
       const tgt = YD.DELIVERY_TARGETS[Math.floor(Math.random() * YD.DELIVERY_TARGETS.length)];
       this.delivery = { active: true, target: tgt, timeLeft: 45 };
-      this.energy -= 10;
+      this.energy = Math.max(0, this.energy - 10);
       document.getElementById('deliveryBanner').classList.remove('hidden');
       this.audio.pickup();
       this.showToast(`📦 EKSPRES KURYE: ${tgt.name} noktasına 45 saniyede yetiş!`);
@@ -1561,7 +1565,7 @@ window.YasamDunya = window.YasamDunya || {};
           className: 'shop-buy-btn',
           onClick: () => {
             if (this.energy < 18) { this.popup(this.player.x, this.player.y - 34, 'Çok yorgunsun, dinlen!', '#ef4444'); return; }
-            this.energy -= 18;
+            this.energy = Math.max(0, this.energy - 18);
             this.timeMinutes += 90;
             this.happiness = Math.min(100, this.happiness + 12);
             this.addXp(studyXp);
@@ -1995,7 +1999,9 @@ window.YasamDunya = window.YasamDunya || {};
       this.scene = 'world';
       this.player.x = 2062;
       this.player.y = 1525;
+      this.player.vx = 0; this.player.vy = 0;
       this.player.angle = Math.PI / 2;
+      this.cam.x = this.player.x; this.cam.y = this.player.y; this.interpPrev = null;
       this.audio.pickup();
     }
 
@@ -2049,7 +2055,7 @@ window.YasamDunya = window.YasamDunya || {};
         this.popup(hp.x, hp.y - 26, '🪴 Bitkilerle Huzur! +12 Sağlık', '#4ade80');
       } else if (k === 'pc') {
         if (this.energy < 18) { this.popup(hp.x, hp.y - 26, 'Çok yorgunsun, yatağa git! 🛏️', '#ef4444'); return; }
-        this.energy -= 18; this.money += 95; this.addXp(22); this.timeMinutes += 75;
+        this.energy = Math.max(0, this.energy - 18); this.money += 95; this.addXp(22); this.timeMinutes += 75;
         this.audio.coin(); this.burst(hp.x, hp.y, '#38bdf8', 14);
         this.popup(hp.x, hp.y - 26, '🖥️ Remote İş Tamam! +₺95', '#4ade80');
         this.advanceQuest('q_work', 1);
@@ -2148,9 +2154,14 @@ window.YasamDunya = window.YasamDunya || {};
         this.money -= fee;
         this.health = 85;
         this.energy = Math.max(55, this.energy);
-        p.inCar = false; p.onBike = false;
+        p.inCar = false; p.onBike = false; p.inBoat = false; p.swimming = false;
+        p.vx = 0; p.vy = 0;
+        if (this.fishing.active) this.stopFishing();
+        if (this.barista.active) this.finishBaristaShift(true);
+        this.clearAllKeys();
         // Wake up right outside Şehir Hastanesi!
         p.x = 2082; p.y = 1068;
+        this.cam.x = p.x; this.cam.y = p.y; this.interpPrev = null;
         this.showToast(`🏥 Şehir Hastanesinden taburcu oldun! (-₺${fee})`);
       }
       this.saveGame();
@@ -2301,7 +2312,7 @@ window.YasamDunya = window.YasamDunya || {};
             id: 'actRemoteWork',
             onClick: () => {
               if (this.energy < 18) { this.popup(this.player.x, this.player.y - 30, 'Çok yorgunsun, uyu!', '#ef4444'); return; }
-              this.energy -= 18; this.money += 95; this.addXp(22); this.timeMinutes += 75;
+              this.energy = Math.max(0, this.energy - 18); this.money += 95; this.addXp(22); this.timeMinutes += 75;
               this.audio.coin(); this.popup(this.player.x, this.player.y - 34, '🖥️ Remote İş! +₺95', '#4ade80');
               this.advanceQuest('q_work', 1); this.checkAchievements(); this.saveGame();
             }
@@ -2405,7 +2416,10 @@ window.YasamDunya = window.YasamDunya || {};
     }
 
     startFishing() {
+      if (this.player.swimming || this.player.inBoat) { this.say(this.player, 'Balık tutmak için iskeleye çıkmalısın! 🎣', 2.0); return; }
       if (this.energy < 10) { this.say(this.player, 'Olta sallayacak enerjin kalmadı!', 2.0); return; }
+      if (this.player.inCar) { this.player.inCar = false; this.parkedCar = { x: this.player.x, y: this.player.y - 36, angle: this.player.angle }; }
+      this.player.onBike = false;
       this.clearAllKeys();
       document.getElementById('interactPrompt').classList.add('hidden');
       this.fishing.active = true;
@@ -2674,7 +2688,7 @@ window.YasamDunya = window.YasamDunya || {};
         this.say(p, 'Zaman bir nehir gibi akıyor... (+35 XP) ⏳', 2.8);
       } else if (target.kind === 'workout') {
         if (this.energy < 15) { this.say(p, 'Spor için biraz enerji lazım!', 2.0); return; }
-        this.energy -= 15; this.health = Math.min(100, this.health + Math.round(24 * bonusMult));
+        this.energy = Math.max(0, this.energy - 15); this.health = Math.min(100, this.health + Math.round(24 * bonusMult));
         this.happiness = Math.min(100, this.happiness + 16); this.addXp(22);
         this.audio.pickup();
         this.popup(p.x, p.y - 34, '🏃 Harika Antrenman! +Sağlık', '#4ade80');
@@ -2838,9 +2852,12 @@ window.YasamDunya = window.YasamDunya || {};
         this.pastEcho = { x: this.yesterdayPath[0].x, y: this.yesterdayPath[0].y, idx: 0, claimed: false };
       }
 
+      this.clearAllKeys();
       this.scene = 'world';
       this.player.x = 2062; this.player.y = 1525;
+      this.player.vx = 0; this.player.vy = 0;
       this.player.onBike = false; this.player.inCar = false; this.player.inBoat = false; this.player.swimming = false;
+      this.cam.x = this.player.x; this.cam.y = this.player.y; this.interpPrev = null;
       const s = YD.SEASONS[this.seasonIdx], ev = YD.DAILY_EVENTS[this.dailyEventIdx];
       this.showToast(`☀️ Gün ${this.day} (${s.icon} ${s.name}) • ${ev.icon} ${ev.name}${extraMsg}`);
       this.checkAchievements();
@@ -3676,10 +3693,18 @@ window.YasamDunya = window.YasamDunya || {};
     }
 
     updateHUD(biome) {
-      document.getElementById('statHealthFill').style.width = `${this.health}%`;
-      document.getElementById('statEnergyFill').style.width = `${this.energy}%`;
-      document.getElementById('statHungerFill').style.width = `${this.hunger}%`;
-      document.getElementById('statHappyFill').style.width = `${this.happiness}%`;
+      const setBar = (id, val) => {
+        const clamped = Math.max(0, Math.min(100, val));
+        const fill = document.getElementById(id);
+        if (!fill) return;
+        fill.style.width = `${clamped}%`;
+        const row = fill.closest('.mini-stat');
+        if (row) row.classList.toggle('low', clamped < 25);
+      };
+      setBar('statHealthFill', this.health);
+      setBar('statEnergyFill', this.energy);
+      setBar('statHungerFill', this.hunger);
+      setBar('statHappyFill', this.happiness);
 
       const mEl = document.getElementById('moneyBadge');
       const mNow = Math.floor(this.money);
@@ -3691,6 +3716,8 @@ window.YasamDunya = window.YasamDunya || {};
       }
       this.lastMoneyShown = mNow;
       document.getElementById('levelBadge').textContent = `LV ${this.level}`;
+      const xpEl = document.getElementById('xpFill');
+      if (xpEl) xpEl.style.width = `${Math.max(0, Math.min(100, (this.xp / Math.max(1, this.level * 100)) * 100))}%`;
 
       const hrs = Math.floor(this.timeMinutes / 60) % 24;
       const mins = Math.floor(this.timeMinutes % 60);
@@ -3699,6 +3726,32 @@ window.YasamDunya = window.YasamDunya || {};
       document.getElementById('clockBadge').textContent = YD.tr ? YD.tr(clockTxt) : clockTxt;
       const biomeTxt = biome === 'home' ? '🏠 EVİNİN İÇİ' : this.world.getBiomeLabel(biome);
       document.getElementById('biomeBadge').textContent = YD.tr ? YD.tr(biomeTxt) : biomeTxt;
+
+      // Active buff badge (sunny energy bonus, rain auto-watering, festival)
+      const buffEl = document.getElementById('buffBadge');
+      if (buffEl) {
+        const isEn = YD.I18N && YD.I18N.getLang() === 'en';
+        let buffTxt = '';
+        if (this.dailyEventIdx === 1) buffTxt = isEn ? '🎉 2x Beach' : '🎉 2x Sahil';
+        else if (w.id === 'storm') buffTxt = isEn ? '⚡ +35% Fish' : '⚡ +35% Balık';
+        else if (w.id === 'rain') buffTxt = isEn ? '🌧️ Auto-Water' : '🌧️ Oto-Sulama';
+        else if (w.id === 'clear' && (this.seasonIdx === 0 || this.seasonIdx === 1)) buffTxt = isEn ? '☀️ +20% Energy' : '☀️ +20% Enerji';
+        buffEl.textContent = buffTxt;
+        buffEl.classList.toggle('hidden', !buffTxt);
+      }
+
+      // Sync quick-dock active & locked visual states
+      const syncDock = (id, owned, active) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('locked', !owned);
+        el.classList.toggle('active', !!active);
+      };
+      syncDock('btnCar', this.inventory.has('car'), this.player.inCar);
+      syncDock('btnBike', this.inventory.has('bike'), this.player.onBike);
+      syncDock('btnBoat', this.inventory.has('boat'), this.player.inBoat);
+      syncDock('btnSeason', this.inventory.has('hourglass'), false);
+
       if (this.chapters) {
         this.chapters.updateChip();
         if (this.chapterOpen && !this.chapters.ch.final) {

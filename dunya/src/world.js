@@ -440,8 +440,17 @@ window.YasamDunya = window.YasamDunya || {};
         const cy = Math.max(by, Math.min(ent.y, by + bh));
         const dx = ent.x - cx, dy = ent.y - cy;
         const d2 = dx * dx + dy * dy;
-        if (d2 < rad * rad) {
-          const d = Math.sqrt(d2) || 0.01;
+        if (d2 === 0) {
+          // Entity center is inside the box — push out via the nearest edge!
+          const dLeft = ent.x - bx, dRight = (bx + bw) - ent.x;
+          const dTop = ent.y - by, dBot = (by + bh) - ent.y;
+          const m = Math.min(dLeft, dRight, dTop, dBot);
+          if (m === dBot) ent.y = by + bh + rad;
+          else if (m === dTop) ent.y = by - rad;
+          else if (m === dLeft) ent.x = bx - rad;
+          else ent.x = bx + bw + rad;
+        } else if (d2 < rad * rad) {
+          const d = Math.sqrt(d2);
           ent.x += (dx / d) * (rad - d);
           ent.y += (dy / d) * (rad - d);
         }
@@ -464,8 +473,18 @@ window.YasamDunya = window.YasamDunya || {};
         }
       }
 
-      if (isCar && (this.isInPond(ent.x, ent.y, 18) || this.isInHotSpring(ent.x, ent.y))) {
-        ent.y += 16;
+      if (isCar) {
+        for (const pool of [this.pond, this.hotSpring]) {
+          if (!pool) continue;
+          const rx = pool.rx + 22, ry = pool.ry + 22;
+          const nx = (ent.x - pool.x) / rx, ny = (ent.y - pool.y) / ry;
+          const dist = Math.hypot(nx, ny);
+          if (dist < 1) {
+            const ang = dist > 0.001 ? Math.atan2(ny, nx) : Math.PI / 2;
+            ent.x = pool.x + Math.cos(ang) * (rx + 4);
+            ent.y = pool.y + Math.sin(ang) * (ry + 4);
+          }
+        }
       }
 
       for (const solid of [this.lighthouse, this.summitRock, this.fountain]) {

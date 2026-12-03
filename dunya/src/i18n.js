@@ -183,6 +183,7 @@ window.YasamDunya = window.YasamDunya || {};
     // Home decor, recipes, diplomas, quiz, photo spots
     'Hayat Bölümleri [L]': 'Life Chapters [L]',
     'Hayat Bölümleri, Dostlar & Vicdan': 'Life Chapters, Friends & Conscience',
+    'Balık tutmak için iskeleye çıkmalısın! 🎣': 'Step onto the pier to go fishing! 🎣',
     '🌧️ Yağmur bahçendeki tüm bitkileri suladı!': '🌧️ Rain automatically watered all your garden crops!',
     'Espresso Makinesi': 'Espresso Machine', 'Her sabah +15 Mutluluk ve dinç uyanış!': '+15 Mood every morning & fresh espresso!',
     'Oyun & İş PC\'si': 'Work & Gaming PC', 'Evden Remote Çalışma (+₺95 & +22 XP) açılır!': 'Unlocks Remote Work from home (+$95 & +22 XP)!',
