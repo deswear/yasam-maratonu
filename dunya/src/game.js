@@ -156,6 +156,7 @@ window.YasamDunya = window.YasamDunya || {};
       this.homeDecor = new Set();
       this.uniCerts = new Set();
       this.photosTaken = new Set();
+      this.chapterPhotos = new Set();
       this.bag = { berry: 0, mushroom: 0, fish: 0, goldfish: 0, grilled: 0, soup: 0, pie: 0, feast: 0, crystal: 0, tomato: 0, strawberry: 0, sunflower: 0, petfood: 2 };
       this.achievements = new Set();
       this.animalFriends = new Set();
@@ -185,7 +186,7 @@ window.YasamDunya = window.YasamDunya || {};
       this.chapters = new YD.ChapterSystem(this);
       this.npcs = this.chapters.buildNpcs();
 
-      this.cam = { x: 2300, y: 1650, zoom: 0.94 };
+      this.cam = { x: 2300, y: 1650, zoom: 0.94, userZoom: 1.0 };
       this.particles = [];
       this.popups = [];
       this.weatherParticles = [];
@@ -359,7 +360,8 @@ window.YasamDunya = window.YasamDunya || {};
       window.addEventListener('pointerdown', () => this.audio.unlock(), { once: true });
       window.addEventListener('wheel', (e) => {
         if (!this.started || this.scene !== 'world') return;
-        this.cam.zoom = Math.max(0.62, Math.min(1.45, this.cam.zoom - Math.sign(e.deltaY) * 0.08));
+        this.cam.userZoom = Math.max(0.62, Math.min(1.45, (this.cam.userZoom || 1.0) - Math.sign(e.deltaY) * 0.08));
+        this.cam.zoom = this.cam.userZoom;
       }, { passive: true });
 
       document.querySelectorAll('[data-lang-btn]').forEach((btn) => {
@@ -456,8 +458,8 @@ window.YasamDunya = window.YasamDunya || {};
         if (e.code === 'KeyU') this.toggleBoat();
         if (e.code === 'KeyT') this.useHourglass();
         if (e.code === 'KeyY') this.cycleWeather();
-        if (e.code === 'Equal' || e.code === 'NumpadAdd') this.cam.zoom = Math.min(1.45, this.cam.zoom + 0.1);
-        if (e.code === 'Minus' || e.code === 'NumpadSubtract') this.cam.zoom = Math.max(0.62, this.cam.zoom - 0.1);
+        if (e.code === 'Equal' || e.code === 'NumpadAdd') { this.cam.userZoom = Math.min(1.45, (this.cam.userZoom || 1.0) + 0.1); this.cam.zoom = this.cam.userZoom; }
+        if (e.code === 'Minus' || e.code === 'NumpadSubtract') { this.cam.userZoom = Math.max(0.62, (this.cam.userZoom || 1.0) - 0.1); this.cam.zoom = this.cam.userZoom; }
       });
 
       window.addEventListener('keyup', (e) => { this.keys[e.code] = false; });
@@ -614,6 +616,7 @@ window.YasamDunya = window.YasamDunya || {};
       if (this.animalFriends.size >= 3) this.unlockAchievement('ach_animals');
       if (this.photosTaken.size >= 3) this.unlockAchievement('ach_photo');
       if (this.uniCerts.size >= 1) this.unlockAchievement('ach_grad');
+      if (this.chapters) this.chapters.checkComplete();
     }
 
     syncPetFromInventory(preferKind = null) {
@@ -747,15 +750,15 @@ window.YasamDunya = window.YasamDunya || {};
 
     addXp(amount) {
       this.xp += amount;
-      const needed = this.level * 100;
-      if (this.xp >= needed) {
-        this.xp -= needed; this.level++;
+      const ref = this.scene === 'home' ? this.homePlayer : this.player;
+      while (this.xp >= this.level * 100) {
+        this.xp -= this.level * 100; this.level++;
         const career = YD.getCareer(this.level);
         this.audio.levelUp();
         this.camShake = Math.max(this.camShake || 0, 0.35);
-        this.popup(this.player.x, this.player.y - 45, `SEVİYE ${this.level}! 🌟`, '#fde047');
+        this.popup(ref.x, ref.y - 45, `SEVİYE ${this.level}! 🌟`, '#fde047');
         this.showToast(`🌟 Seviye ${this.level} • Unvan: ${career.title}!`);
-        this.burst(this.player.x, this.player.y, '#fde047', 22);
+        this.burst(ref.x, ref.y, '#fde047', 22);
       }
     }
 
@@ -1014,6 +1017,7 @@ window.YasamDunya = window.YasamDunya || {};
 
     closeAllModals() {
       this.clearAllKeys();
+      this.busMode = 'bus';
       this.shopOpen = this.homeOpen = this.questOpen = this.helpOpen = this.bagOpen = this.gardenOpen = this.cafeOpen = this.officeOpen = this.busOpen = this.bankOpen = this.cookOpen = this.uniOpen = this.musicOpen = this.chapterOpen = false;
       ['shopModal', 'homeModal', 'questModal', 'helpModal', 'bagModal', 'gardenModal', 'cafeModal', 'officeModal', 'busModal', 'bankModal', 'cookModal', 'uniModal', 'musicModal', 'chapterModal', 'interactPrompt'].forEach((id) => {
         const el = document.getElementById(id);
@@ -1647,6 +1651,7 @@ window.YasamDunya = window.YasamDunya || {};
           this.photosTaken.add(sp.id);
           this.lastPhotoLabel = `${sp.name} (${this.photosTaken.size}/${YD.PHOTO_SPOTS.length})`;
           if (isNew) {
+            this.chapterPhotos.add(sp.id);
             this.money += sp.reward;
             this.addXp(sp.xp);
             this.happiness = Math.min(100, this.happiness + 18);
@@ -1657,6 +1662,10 @@ window.YasamDunya = window.YasamDunya || {};
             this.checkAchievements();
             this.saveGame();
           } else {
+            if (!this.chapterPhotos.has(sp.id)) {
+              this.chapterPhotos.add(sp.id);
+              if (this.chapters) this.chapters.onEvent('q_photo');
+            }
             this.happiness = Math.min(100, this.happiness + 10);
             this.addXp(10);
             this.popup(p.x, p.y - 36, `📸 ${sp.name} (+10 XP)`, '#38bdf8');
@@ -1673,6 +1682,7 @@ window.YasamDunya = window.YasamDunya || {};
           this.photosTaken.add(animalPhotoId);
           this.lastPhotoLabel = `🐾 ${st.name} Portresi`;
           if (isNew) {
+            this.chapterPhotos.add(animalPhotoId);
             this.money += 35;
             this.addXp(22);
             this.happiness = Math.min(100, this.happiness + 15);
@@ -1681,6 +1691,10 @@ window.YasamDunya = window.YasamDunya || {};
             this.checkAchievements();
             this.saveGame();
           } else {
+            if (!this.chapterPhotos.has(animalPhotoId)) {
+              this.chapterPhotos.add(animalPhotoId);
+              if (this.chapters) this.chapters.onEvent('q_photo');
+            }
             this.addXp(8);
             this.popup(p.x, p.y - 34, `📸 Tatlı ${st.name}! +8 XP`, '#f9a8d4');
           }
@@ -2125,6 +2139,7 @@ window.YasamDunya = window.YasamDunya || {};
         if (pp.life <= 0) this.popups.splice(i, 1);
       }
 
+      if (this.timeMinutes >= 24 * 60) { this.startNextDay(false); return; }
       this.updateHUD('home');
     }
 
@@ -2474,63 +2489,78 @@ window.YasamDunya = window.YasamDunya || {};
 
     findNearestInteraction() {
       const p = this.player;
+      let best = null, bestScore = Infinity;
+      const offer = (score, obj) => { if (score < bestScore) { bestScore = score; best = obj; } };
+
       for (const plot of this.world.gardenPlots) {
-        if (Math.hypot(p.x - plot.x, p.y - plot.y) < 46) {
-          if (!plot.crop) return { kind: 'garden', ref: plot, text: '[E] 🌱 Tohum Ek (Bahçen)' };
-          const info = YD.CROPS[plot.crop];
-          if (plot.growth >= 1) return { kind: 'garden', ref: plot, text: `[E] 🧺 ${info.icon} ${info.name} Hasat Et!` };
-          const pct = Math.floor(plot.growth * 100);
-          if (!plot.watered) return { kind: 'garden', ref: plot, text: `[E] 💧 ${info.name} Sula (2x Hız — %${pct})` };
-          return { kind: 'garden', ref: plot, text: `🌿 ${info.icon} ${info.name} Büyüyor (%${pct})` };
-        }
-      }
-      // 1) Friendly Street Cats & Dogs!
-      if (!p.inCar && !p.inBoat && this.world.strays) {
-        for (const st of this.world.strays) {
-          if (Math.hypot(p.x - st.x, p.y - st.y) < 58) {
-            const ico = st.kind === 'cat' ? '🐱' : '🐶';
-            const food = this.bag.petfood > 0 ? '🥫 Mama Ver' : (this.bag.fish > 0 ? '🐟 Balık Ver' : 'Sev');
-            return { kind: 'stray', ref: st, text: `[E] ${ico} ${st.name} (${food})` };
+        const d = Math.hypot(p.x - plot.x, p.y - plot.y);
+        if (d < 46) {
+          if (!plot.crop) {
+            if (!this.autoPilot.active) offer(d + 12, { kind: 'garden', ref: plot, text: '[E] 🌱 Tohum Ek (Bahçen)' });
+          } else {
+            const info = YD.CROPS[plot.crop];
+            if (!info) continue;
+            if (plot.growth >= 1) offer(d - 8, { kind: 'garden', ref: plot, text: `[E] 🧺 ${info.icon} ${info.name} Hasat Et!` });
+            else if (!plot.watered) offer(d - 4, { kind: 'garden', ref: plot, text: `[E] 💧 ${info.name} Sula (2x Hız — %${Math.floor(plot.growth * 100)})` });
+            else offer(d + 40, { kind: 'garden', ref: plot, text: `🌿 ${info.icon} ${info.name} Büyüyor (%${Math.floor(plot.growth * 100)})` });
           }
         }
       }
-      // 2) Forest Deer & Rabbits!
+      // 1) Friendly Street Cats & Dogs (deprioritized while petCd > 0 so they never hijack doors/NPCs!)
+      if (!p.inCar && !p.inBoat && this.world.strays) {
+        for (const st of this.world.strays) {
+          const d = Math.hypot(p.x - st.x, p.y - st.y);
+          if (d < 58) {
+            const ico = st.kind === 'cat' ? '🐱' : '🐶';
+            const food = this.bag.petfood > 0 ? '🥫 Mama Ver' : (this.bag.fish > 0 ? '🐟 Balık Ver' : 'Sev');
+            offer(d + (st.petCd > 0 ? 95 : 14), { kind: 'stray', ref: st, text: `[E] ${ico} ${st.name} (${food})` });
+          }
+        }
+      }
+      // 2) Forest Deer & Rabbits
       if (!p.inCar && !p.inBoat) {
         for (const w of this.world.wildlife) {
-          if (Math.hypot(p.x - w.x, p.y - w.y) < 62) {
+          const d = Math.hypot(p.x - w.x, p.y - w.y);
+          if (d < 62) {
             const ico = w.kind === 'deer' ? '🦌' : '🐰';
             const food = this.bag.petfood > 0 ? '🥫 Besle' : (this.bag.berry > 0 ? '🍓 Böğürtlen Ver' : 'Sev');
-            return { kind: 'wild', ref: w, text: `[E] ${ico} ${w.name} (${food})` };
+            offer(d + (w.petCd > 0 ? 95 : 14), { kind: 'wild', ref: w, text: `[E] ${ico} ${w.name} (${food})` });
           }
         }
       }
       for (const fg of this.world.forageables) {
-        if (!fg.collected && Math.hypot(p.x - fg.x, p.y - fg.y) < 52) {
-          const lbl = fg.kind === 'crystal' ? '💎 Zirve Kristali Topla' : (fg.kind === 'berry' ? '🍓 Böğürtlen Topla' : '🍄 Mantar Topla');
-          return { kind: 'forage', ref: fg, text: `[E] ${lbl}` };
-        }
-      }
-      for (const npc of this.npcs) {
-        if (Math.hypot(p.x - npc.x, p.y - npc.y) < 64) {
-          return { kind: 'npc', ref: npc, text: this.chapters.promptText(npc) };
-        }
-      }
-      for (const it of this.world.interactables) {
-        if (Math.hypot(p.x - it.x, p.y - it.y) < it.r + 24) {
-          if (it.kind === 'home') return { kind: 'home', ref: it, text: '[E] 🏠 EVİNİN İÇİNE GİR' };
-          if (it.kind === 'cafe') return { kind: 'cafe', ref: it, text: this.ownsCafe ? `[E] ⭐ ${this.playerName} KAFE (Barista & İkram)` : '[E] ☕ KAFE & FIRIN (İç / Satın Al)' };
-          return { kind: it.kind, ref: it, text: `[E] ${it.label}` };
-        }
-      }
-      // 3) Hail a passing Yellow Taxi on the street!
-      if (!p.inCar && !p.inBoat && !p.swimming) {
-        for (const c of this.world.cars) {
-          if (c.isTaxi && Math.hypot(p.x - c.x, p.y - c.y) < 110) {
-            return { kind: 'taxi', ref: c, text: '[E] 🚕 Taksiyi Durdur (₺35)' };
+        if (!fg.collected) {
+          const d = Math.hypot(p.x - fg.x, p.y - fg.y);
+          if (d < 52) {
+            const lbl = fg.kind === 'crystal' ? '💎 Zirve Kristali Topla' : (fg.kind === 'berry' ? '🍓 Böğürtlen Topla' : '🍄 Mantar Topla');
+            offer(d, { kind: 'forage', ref: fg, text: `[E] ${lbl}` });
           }
         }
       }
-      return null;
+      for (const npc of this.npcs) {
+        const d = Math.hypot(p.x - npc.x, p.y - npc.y);
+        if (d < 64) {
+          offer(d - 2, { kind: 'npc', ref: npc, text: this.chapters.promptText(npc) });
+        }
+      }
+      for (const it of this.world.interactables) {
+        const d = Math.hypot(p.x - it.x, p.y - it.y);
+        if (d < it.r + 24) {
+          if (it.kind === 'home') offer(d - 4, { kind: 'home', ref: it, text: '[E] 🏠 EVİNİN İÇİNE GİR' });
+          else if (it.kind === 'cafe') offer(d - 4, { kind: 'cafe', ref: it, text: this.ownsCafe ? `[E] ⭐ ${this.playerName} KAFE (Barista & İkram)` : '[E] ☕ KAFE & FIRIN (İç / Satın Al)' });
+          else offer(d, { kind: it.kind, ref: it, text: `[E] ${it.label}` });
+        }
+      }
+      // 3) Hail a passing Yellow Taxi on the street
+      if (!p.inCar && !p.inBoat && !p.swimming) {
+        for (const c of this.world.cars) {
+          const d = Math.hypot(p.x - c.x, p.y - c.y);
+          if (c.isTaxi && d < 110) {
+            offer(d + 30, { kind: 'taxi', ref: c, text: '[E] 🚕 Taksiyi Durdur (₺35)' });
+          }
+        }
+      }
+      return best;
     }
 
     handleInteract() {
@@ -3218,6 +3248,7 @@ window.YasamDunya = window.YasamDunya || {};
       if (hr >= 22 || hr < 5.5 || this.energy < 24) {
         const distHome = Math.hypot(p.x - 2062, p.y - 1510);
         if (distHome > 1100 && this.money >= 15) {
+          this.busMode = 'bus';
           this.travelToBusStop('bus_city');
           return true;
         }
@@ -3475,7 +3506,7 @@ window.YasamDunya = window.YasamDunya || {};
           p.boatSpeed *= -0.25;
         }
         this.happiness = Math.min(100, this.happiness + dt * 2.5);
-        this.advanceQuest('q_swim', 1);
+        if (!this.questDone.has('q_swim')) this.advanceQuest('q_swim', 1);
       } else if (p.inCar) {
         const accelInput = (this.keys['KeyW'] || this.keys['ArrowUp'] ? 1 : 0) - (this.keys['KeyS'] || this.keys['ArrowDown'] ? 1 : 0);
         const steerInput = (this.keys['KeyD'] || this.keys['ArrowRight'] ? 1 : 0) - (this.keys['KeyA'] || this.keys['ArrowLeft'] ? 1 : 0);
@@ -3552,10 +3583,10 @@ window.YasamDunya = window.YasamDunya || {};
           if (this.world.isInHotSpring(p.x, p.y)) {
             this.health = Math.min(100, this.health + dt * 6);
             this.energy = Math.min(100, this.energy + dt * 6);
-            this.advanceQuest('q_mountain', 1);
+            if (!this.questDone.has('q_mountain')) this.advanceQuest('q_mountain', 1);
           } else {
             this.swimQuestTimer += dt;
-            if (this.swimQuestTimer >= 2.2) this.advanceQuest('q_swim', 1);
+            if (this.swimQuestTimer >= 2.2 && !this.questDone.has('q_swim')) this.advanceQuest('q_swim', 1);
           }
         }
         const sunnyBonus = (this.weatherIdx === 0 && (this.seasonIdx === 0 || this.seasonIdx === 1)) ? 0.8 : 1.0;
@@ -3673,7 +3704,8 @@ window.YasamDunya = window.YasamDunya || {};
         if (wp.y > this.viewH) { wp.y = 0; wp.x = Math.random() * this.viewW; }
       }
 
-      const targetZoom = (p.inCar || p.inBoat) ? 0.84 : 1.0;
+      const baseZoom = this.cam.userZoom || 1.0;
+      const targetZoom = (p.inCar || p.inBoat) ? Math.min(baseZoom, 0.84) : baseZoom;
       this.cam.zoom += (targetZoom - this.cam.zoom) * Math.min(1, dt * 2.5);
       this.cam.x += (p.x + p.vx * 0.16 - this.cam.x) * Math.min(1, dt * 7.5);
       this.cam.y += (p.y + p.vy * 0.16 - this.cam.y) * Math.min(1, dt * 7.5);

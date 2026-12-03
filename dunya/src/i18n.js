@@ -182,6 +182,35 @@ window.YasamDunya = window.YasamDunya || {};
 
     // Home decor, recipes, diplomas, quiz, photo spots
     'Hayat Bölümleri [L]': 'Life Chapters [L]',
+    'Seviye & XP': 'Level & XP',
+    'Otonom Yaşam Swarm / Oto-Pilot [O]': 'Autonomous Life Swarm / Auto-Pilot [O]',
+    'Çanta / Envanter [C]': 'Bag / Inventory [C]',
+    'Görevler & Başarımlar [G]': 'Quests & Achievements [G]',
+    'Market & Galeri [I]': 'Market & Gallery [I]',
+    'Harita Göster/Gizle [M]': 'Toggle Map [M]',
+    'Kontroller [K]': 'Controls [K]',
+    'Araba [V]': 'Electric Car [V]',
+    'Bisiklet [B]': 'Bicycle [B]',
+    'Sürat Teknesi [U]': 'Speedboat [U]',
+    'Evcil Hayvanı Sev [P]': 'Pet Companion [P]',
+    'Manzara Fotoğrafı Çek [F]': 'Take Scenic Photo [F]',
+    'Hava Durumu [Y]': 'Cycle Weather [Y]',
+    '4D Mevsim [T]': '4D Season Hourglass [T]',
+    'Müzik & Radyo Stüdyosu [N]': 'Music & Radio Studio [N]',
+    'Tüm Sesleri Sustur': 'Mute All Audio',
+    '🍳 ŞEF MUTFAĞI & YEMEK PİŞİR': '🍳 CHEF KITCHEN & COOKING',
+    '🎓 ŞEHİR ÜNİVERSİTESİ & AKADEMİ': '🎓 CITY UNIVERSITY & ACADEMY',
+    '🎒 ÇANTAN — YE, PİŞİR VEYA SAT': '🎒 YOUR BAG — EAT, COOK OR SELL',
+    '🍳 ŞEF MUTFAĞI': '🍳 CHEF KITCHEN',
+    'AKTİF GÖREVLER': 'ACTIVE QUESTS',
+    '[E] Etkileşim': '[E] Interact',
+    'Etkileşim (Ev, Mutfak, Bahçe, Balık)': 'Interact (Home, Kitchen, Garden, Fish)',
+    'Çanta & Şef Mutfağı (Ye / Pişir / Sat)': 'Bag & Chef Kitchen (Eat / Cook / Sell)',
+    'Hayvanı Sev [P] · Manzara Fotoğrafı [F]': 'Pet Animal [P] · Scenic Photo [F]',
+    '🔥 KAMP ATEŞİ (Dinlen & Yemek Pişir)': '🔥 CAMPFIRE (Rest & Cook)',
+    '🏦 BANKA / ATM (Yatır, Çek & Faiz)': '🏦 BANK / ATM (Deposit, Withdraw & Interest)',
+    '⛲ ŞEHİR DİLEK ÇEŞMESİ (₺10 Dilek Tut)': '⛲ CITY WISHING FOUNTAIN ($10 Wish)',
+    '🍦 SAHİL DONDURMA & LİMONATA (₺15)': '🍦 BEACH ICE CREAM & LEMONADE ($15)',
     'Hayat Bölümleri, Dostlar & Vicdan': 'Life Chapters, Friends & Conscience',
     'Balık tutmak için iskeleye çıkmalısın! 🎣': 'Step onto the pier to go fishing! 🎣',
     '🌧️ Yağmur bahçendeki tüm bitkileri suladı!': '🌧️ Rain automatically watered all your garden crops!',
@@ -550,19 +579,19 @@ window.YasamDunya = window.YasamDunya || {};
       return raw.replace(trimmed, TR_TO_EN[trimmed]);
     }
     let out = raw;
-    // Protect proper place names that contain stray-pet substrings (e.g. "Tekirdağ" ⊃ "Tekir")
-    const PROTECT = [['Tekirdağ', '\u0001'], ['TEKİRDAĞ', '\u0002'], ['Tekirdag', '\u0003'], ['TEKIRDAG', '\u0004']];
-    for (let i = 0; i < PROTECT.length; i++) {
-      if (out.includes(PROTECT[i][0])) out = out.split(PROTECT[i][0]).join(PROTECT[i][1]);
-    }
     for (let i = 0; i < SUB_NAMES.length; i++) {
-      if (out.includes(SUB_NAMES[i][0])) out = out.split(SUB_NAMES[i][0]).join(SUB_NAMES[i][1]);
+      const k = SUB_NAMES[i][0], v = SUB_NAMES[i][1];
+      if (!out.includes(k)) continue;
+      // Short single-word entries use Unicode word boundaries so compound words/names never corrupt!
+      if (!k.includes(' ') && k.length <= 7) {
+        const re = new RegExp(`(?<![\\p{L}\\p{N}])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'gu');
+        out = out.replace(re, v);
+      } else {
+        out = out.split(k).join(v);
+      }
     }
     for (let i = 0; i < PHRASE_REPS.length; i++) {
       if (out.includes(PHRASE_REPS[i][0])) out = out.split(PHRASE_REPS[i][0]).join(PHRASE_REPS[i][1]);
-    }
-    for (let i = 0; i < PROTECT.length; i++) {
-      if (out.includes(PROTECT[i][1])) out = out.split(PROTECT[i][1]).join(PROTECT[i][0]);
     }
     return out;
   }

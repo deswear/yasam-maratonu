@@ -421,11 +421,19 @@ window.YasamDunya = window.YasamDunya || {};
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return;
-        this.ctx = new AC();
-        this._buildGraph();
+        try {
+          this.ctx = new AC();
+          this._buildGraph();
+        } catch (_) {
+          this.ctx = null;
+          return;
+        }
       }
       if (this.ctx && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
+        try {
+          const p = this.ctx.resume();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (_) {}
       }
       this.applyVolumes();
     }
@@ -984,14 +992,15 @@ window.YasamDunya = window.YasamDunya || {};
       this.accum -= stepDur;
 
       const s = this.step;
+      const sec = this.section;
       this.step = (this.step + 1) % 32;
       if (this.step === 0) this.section = (this.section + 1) % 2;
 
       const bar = Math.floor(s / 8); // 0..3
       const beatInBar = s % 8;       // 0..7
-      const chords = this.section === 0 ? track.chordsA : track.chordsB;
-      const basses = this.section === 0 ? track.bassA : track.bassB;
-      const melody = this.section === 0 ? track.melA : track.melB;
+      const chords = sec === 0 ? track.chordsA : track.chordsB;
+      const basses = sec === 0 ? track.bassA : track.bassB;
+      const melody = sec === 0 ? track.melA : track.melB;
       const chord = chords[bar];
       const bassNote = basses[bar];
       const when = this.ctx.currentTime + 0.015;
@@ -1022,7 +1031,7 @@ window.YasamDunya = window.YasamDunya || {};
       // D) Expressive Lead Melody (alternates lead & secondary instrument in Section B for freshness!)
       const melNote = melody[s];
       if (melNote > 0) {
-        const inst = (this.section === 1 && track.secInst) ? track.secInst : track.leadInst;
+        const inst = (sec === 1 && track.secInst) ? track.secInst : track.leadInst;
         const vel = inst === 'flute' ? 0.10 : 0.125;
         // Look ahead to see if next step is rest -> sustain longer!
         const nextRest = melody[(s + 1) % 32] < 0;
@@ -1242,15 +1251,14 @@ window.YasamDunya = window.YasamDunya || {};
     }
     carStart(){ this.tone(85, 220, 0.24, 'sawtooth', 0.075); this.noise(0.16, 0.05, 500); }
     guitar()  {
-      if (!this.ctx) return;
-      const now = this.ctx.currentTime;
-      [60, 64, 67, 71, 76].forEach((m, i) => this.playPluck(m, 0.13, 0.85, now + i * 0.065));
+      if (this.muted || !this.ctx || !this.sfxBus) return;
+      [60, 64, 67, 71, 76].forEach((m, i) => this.tone(midiToFreq(m), midiToFreq(m) * 0.998, 0.55, 'triangle', 0.11, i * 0.065));
     }
     coin()    { this.tone(987.8, 1318.5, 0.085, 'triangle', 0.12); this.tone(1318.5, 1975.5, 0.15, 'triangle', 0.11, 0.065); }
     pickup()  { this.tone(587.3, 784.0, 0.08, 'triangle', 0.11); this.tone(784.0, 1046.5, 0.13, 'triangle', 0.10, 0.06); }
     splash()  { this.noise(0.22, 0.10, 1100); this.tone(310, 140, 0.15, 'sine', 0.07); }
     miss()    { this.tone(245, 148, 0.19, 'sawtooth', 0.09); }
-    sleep()   { [72, 67, 64, 60].forEach((m, i) => this.playPiano(m, 0.12, 0.9, (this.ctx ? this.ctx.currentTime : 0) + i * 0.16)); }
+    sleep()   { if (this.muted || !this.ctx || !this.sfxBus) return; [72, 67, 64, 60].forEach((m, i) => this.tone(midiToFreq(m), midiToFreq(m), 0.55, 'sine', 0.10, i * 0.15)); }
     levelUp() { [60, 64, 67, 72, 76].forEach((m, i) => this.tone(midiToFreq(m), midiToFreq(m), 0.18, 'triangle', 0.12, i * 0.075)); }
     bikeBell(){ this.tone(1568, 1568, 0.10, 'sine', 0.10); this.tone(1568, 1568, 0.17, 'sine', 0.10, 0.105); }
     timeWarp(){ this.tone(240, 960, 0.35, 'sine', 0.10); this.tone(960, 320, 0.35, 'triangle', 0.09, 0.15); }

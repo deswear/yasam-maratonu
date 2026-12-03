@@ -903,6 +903,7 @@
       }
       g.chapterIdx = this.idx + 1;
       g.chapterStats = {};
+      if (g.chapterPhotos) g.chapterPhotos.clear();
       this.talkedToday.clear();
       const nextCh = this.ch;
       if (nextCh.final) {

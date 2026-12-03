@@ -467,9 +467,12 @@ window.YasamDunya = window.YasamDunya || {};
         const minR = (ent.r || 16) + trunkR;
         const d2 = dx * dx + dy * dy;
         if (d2 < minR * minR) {
-          const d = Math.sqrt(d2) || 0.01;
-          ent.x = tr.x + (dx / d) * minR;
-          ent.y = tr.y + (dy / d) * minR;
+          if (d2 < 1e-6) { ent.y = tr.y + minR; }
+          else {
+            const d = Math.sqrt(d2);
+            ent.x = tr.x + (dx / d) * minR;
+            ent.y = tr.y + (dy / d) * minR;
+          }
         }
       }
 
@@ -493,9 +496,12 @@ window.YasamDunya = window.YasamDunya || {};
         const minR = (ent.r || 16) + solid.r;
         const d2 = dx * dx + dy * dy;
         if (d2 < minR * minR) {
-          const d = Math.sqrt(d2) || 0.01;
-          ent.x = solid.x + (dx / d) * minR;
-          ent.y = solid.y + (dy / d) * minR;
+          if (d2 < 1e-6) { ent.y = solid.y + minR; }
+          else {
+            const d = Math.sqrt(d2);
+            ent.x = solid.x + (dx / d) * minR;
+            ent.y = solid.y + (dy / d) * minR;
+          }
         }
       }
     }
@@ -588,7 +594,8 @@ window.YasamDunya = window.YasamDunya || {};
         bd.y += bd.vy * dt + Math.sin(bd.phase + bd.x * 0.008) * 10 * dt;
         if (bd.x > YD.WORLD_W + 120) bd.x = -120;
         if (bd.x < -120) bd.x = YD.WORLD_W + 120;
-        if (bd.y < 760 || bd.y > YD.WORLD_H - 120) bd.vy *= -1;
+        if (bd.y < 760) { bd.y = 760; bd.vy = Math.abs(bd.vy); }
+        else if (bd.y > YD.WORLD_H - 120) { bd.y = YD.WORLD_H - 120; bd.vy = -Math.abs(bd.vy); }
       }
 
       // --- CONTINUOUS PARAMETRIC CLOSED-LOOP TRAFFIC + SMART YIELD + REALISTIC HONKING! ---
@@ -625,21 +632,23 @@ window.YasamDunya = window.YasamDunya || {};
             }
           }
         }
-        c.yielding = yielding;
 
-        // Realistic Honking! 1) Player steps in front of an oncoming car -> warning beep + gentle brake!
+        // Realistic Honking! 1) Player steps in front of an oncoming car -> warning beep + clean stop!
         const pdx = player.x - c.x, pdy = player.y - c.y;
         const pDist = Math.hypot(pdx, pdy);
         const pFwd = pdx * fx + pdy * fy;
         const pLat = Math.abs(-pdx * fy + pdy * fx);
+        if (pFwd > 24 && pFwd < 92 && pLat < 30) {
+          yielding = true; // Stay cleanly stopped until player moves out of the lane!
+        }
         if (pFwd > 28 && pFwd < 168 && pLat < 42 && c.curSpeed > 35) {
           if (c.hornCd <= 0) {
             c.hornCd = 2.6;
             c.hornFlash = 0.55;
             if (onCarHonk) onCarHonk(c, 'warn', pDist);
           }
-          if (pFwd < 92 && pLat < 30) yielding = true; // Driver taps brakes before hitting you!
         }
+        c.yielding = yielding;
 
         // 2) Impatient city driver honks occasionally when stuck waiting at an intersection near player
         if (yielding) {

@@ -15,10 +15,15 @@ window.YasamDunya = window.YasamDunya || {};
       this.ctx = canvas.getContext('2d');
       if (this.ctx) {
         const rawFill = this.ctx.fillText.bind(this.ctx);
+        const rawStroke = this.ctx.strokeText.bind(this.ctx);
         const rawMeasure = this.ctx.measureText.bind(this.ctx);
         this.ctx.fillText = (text, x, y, maxW) => {
           const out = (YD.tr && typeof text === 'string') ? YD.tr(text) : text;
           return maxW !== undefined ? rawFill(out, x, y, maxW) : rawFill(out, x, y);
+        };
+        this.ctx.strokeText = (text, x, y, maxW) => {
+          const out = (YD.tr && typeof text === 'string') ? YD.tr(text) : text;
+          return maxW !== undefined ? rawStroke(out, x, y, maxW) : rawStroke(out, x, y);
         };
         this.ctx.measureText = (text) => rawMeasure((YD.tr && typeof text === 'string') ? YD.tr(text) : text);
       }
@@ -341,15 +346,17 @@ window.YasamDunya = window.YasamDunya || {};
       // Subtle cobblestone tile pattern in city
       ctx.strokeStyle = 'rgba(15,23,42,0.06)';
       ctx.lineWidth = 1.5;
-      const sx1 = Math.max(YD.CITY_X1, Math.floor(viewBox.x1 / 64) * 64);
-      const sx2 = Math.min(YD.CITY_X2, viewBox.x2);
-      for (let x = sx1; x <= sx2; x += 64) {
-        ctx.beginPath(); ctx.moveTo(x, Math.max(YD.MOUNTAIN_Y, viewBox.y1)); ctx.lineTo(x, Math.min(YD.BEACH_Y, viewBox.y2)); ctx.stroke();
-      }
-      const sy1 = Math.max(YD.MOUNTAIN_Y, Math.floor(viewBox.y1 / 64) * 64);
-      const sy2 = Math.min(YD.BEACH_Y, viewBox.y2);
-      for (let y = sy1; y <= sy2; y += 64) {
-        ctx.beginPath(); ctx.moveTo(YD.CITY_X1, y); ctx.lineTo(YD.CITY_X2, y); ctx.stroke();
+      const cx1 = Math.max(YD.CITY_X1, viewBox.x1), cx2 = Math.min(YD.CITY_X2, viewBox.x2);
+      const cy1 = Math.max(YD.MOUNTAIN_Y, viewBox.y1), cy2 = Math.min(YD.BEACH_Y, viewBox.y2);
+      if (cx1 < cx2 && cy1 < cy2) {
+        const sx1 = YD.CITY_X1 + Math.floor((cx1 - YD.CITY_X1) / 64) * 64;
+        for (let x = sx1; x <= cx2; x += 64) {
+          if (x >= YD.CITY_X1) { ctx.beginPath(); ctx.moveTo(x, cy1); ctx.lineTo(x, cy2); ctx.stroke(); }
+        }
+        const sy1 = YD.MOUNTAIN_Y + Math.floor((cy1 - YD.MOUNTAIN_Y) / 64) * 64;
+        for (let y = sy1; y <= cy2; y += 64) {
+          if (y >= YD.MOUNTAIN_Y) { ctx.beginPath(); ctx.moveTo(cx1, y); ctx.lineTo(cx2, y); ctx.stroke(); }
+        }
       }
       // Clean foothill green parkway buffer above Hospital & Shop (y=740..835) with crisp stone curb
       ctx.fillStyle = season.grass;
@@ -480,6 +487,7 @@ window.YasamDunya = window.YasamDunya || {};
       ctx.beginPath(); ctx.moveTo(520, 920); ctx.lineTo(890, 1240); ctx.lineTo(1190, 1270); ctx.lineTo(R.left - hrw, R.mid); ctx.stroke();
       ctx.strokeStyle = '#b45309'; ctx.lineWidth = 44;
       ctx.stroke();
+      ctx.lineCap = 'butt';
 
       // North–South Center Highway + Circular Mountain Lookout & Beachfront Roundabouts (NO dead-end chop-off!)
       ctx.fillStyle = '#334155';
@@ -1260,8 +1268,8 @@ window.YasamDunya = window.YasamDunya || {};
           ctx.fillRect(rx + b.w - 34, ry + 20, 18, 6);
         } else if (b.id === 'cafe' || b.id === 'shop') {
           // Striped Shop Awning overhang!
-          for (let ax = rx + 6; ax < rx + b.w - 12; ax += 22) {
-            ctx.fillStyle = ((ax - rx) / 22) % 2 === 0 ? '#ffffff' : (isOwnedCafe ? '#f59e0b' : b.roof);
+          for (let ax = rx + 6, si = 0; ax < rx + b.w - 12; ax += 22, si++) {
+            ctx.fillStyle = (si % 2 === 0) ? '#ffffff' : (isOwnedCafe ? '#f59e0b' : b.roof);
             ctx.fillRect(ax, ry + b.h - 14, 18, 14);
           }
         }
@@ -1629,6 +1637,7 @@ window.YasamDunya = window.YasamDunya || {};
           ctx.fillText('+ EK', plot.x, plot.y + 4);
         } else {
           const info = YD.CROPS[plot.crop];
+          if (!info) continue;
           if (plot.growth >= 1) {
             // Ripe glowing harvestable crop!
             const bob = Math.sin(now * 5 + plot.id) * 3;
@@ -1659,7 +1668,7 @@ window.YasamDunya = window.YasamDunya || {};
       const vw = game.viewW, vh = game.viewH;
       const now = performance.now() * 0.001;
       const room = YD.HOME_ROOM;
-      const scale = Math.min((vw - 60) / room.w, (vh - 140) / room.h, 1.35);
+      const scale = Math.max(0.2, Math.min((vw - 60) / room.w, (vh - 140) / room.h, 1.35));
 
       // Cozy warm ambient dark backdrop outside room walls
       const bg = ctx.createRadialGradient(vw / 2, vh / 2, 80, vw / 2, vh / 2, Math.max(vw, vh) * 0.7);
