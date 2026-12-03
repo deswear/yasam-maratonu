@@ -974,14 +974,25 @@
       const goalBox = document.getElementById('chapterGoals');
       if (goalBox) {
         const frag = document.createDocumentFragment();
+        const GOAL_ICO = { friends: '🤝', money: '💰', reunions: '🫂', q_fish: '🎣', q_work: '💼', q_delivery: '📦', q_uni: '🎓', q_photo: '📸', q_cook: '🍳', q_cafe: '☕', q_animals: '🐾', q_garden: '🌱' };
         (ch.goals || []).forEach((gl) => {
           const p = this.goalProgress(gl);
           const done = p.cur >= p.n;
-          const row = el('div', `quest-row ${done ? 'done' : ''}`);
-          row.appendChild(el('span', null, `${done ? '✅' : '⬜'} ${this.goalText(gl)}`));
-          const prog = p.money ? `${YD.fmtMoney ? YD.fmtMoney(p.cur) : p.cur}/${YD.fmtMoney ? YD.fmtMoney(p.n) : p.n}` : `${p.cur}/${p.n}`;
-          row.appendChild(el('b', null, prog));
-          frag.appendChild(row);
+          const pct = Math.min(100, Math.round((p.cur / Math.max(1, p.n)) * 100));
+          const ico = GOAL_ICO[gl.type === 'quest' ? gl.key : gl.type] || '🎯';
+          const prog = p.money ? `${YD.fmtMoney ? YD.fmtMoney(p.cur) : p.cur} / ${YD.fmtMoney ? YD.fmtMoney(p.n) : p.n}` : `${p.cur} / ${p.n}`;
+          const card = el('div', `rpg-goal-card ${done ? 'done' : ''}`);
+          const top = el('div', 'rpg-goal-top');
+          top.appendChild(el('span', 'rpg-goal-ico', done ? '🏆' : ico));
+          top.appendChild(el('span', 'rpg-goal-title', this.goalText(gl)));
+          top.appendChild(el('b', 'rpg-goal-prog', done ? '✓' : prog));
+          const track = el('div', 'rpg-bar-track');
+          const fill = el('div', 'rpg-bar-fill');
+          fill.style.width = `${pct}%`;
+          track.appendChild(fill);
+          card.appendChild(top);
+          card.appendChild(track);
+          frag.appendChild(card);
         });
         goalBox.replaceChildren(frag);
         goalBox.classList.toggle('hidden', !!ch.final);

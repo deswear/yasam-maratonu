@@ -266,7 +266,8 @@ window.YasamDunya = window.YasamDunya || {};
       ctx.fillStyle = vig;
       ctx.fillRect(0, 0, vw, vh);
 
-      this.drawMinimap(game, season);
+      this._miniFrame = (this._miniFrame || 0) + 1;
+      if (this._miniFrame % 4 === 1) this.drawMinimap(game, season);
     }
 
     drawCameraFlashOverlay(ctx, game, vw, vh) {
@@ -1445,11 +1446,16 @@ window.YasamDunya = window.YasamDunya || {};
       } else if (weatherId === 'storm') {
         ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'; ctx.fillRect(0, 0, vw, vh);
       }
-      // Subtle cinematic radial vignette for depth
-      const vig = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.36, vw / 2, vh / 2, Math.max(vw, vh) * 0.78);
-      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-      vig.addColorStop(1, `rgba(2, 6, 23, ${0.18 + nightA * 0.25})`);
-      ctx.fillStyle = vig; ctx.fillRect(0, 0, vw, vh);
+      // Subtle cinematic radial vignette (cached per viewport + night bucket for 0 per-frame allocation)
+      const vigKey = `${vw}x${vh}:${Math.round(nightA * 20)}`;
+      if (this._vigKey !== vigKey) {
+        this._vigKey = vigKey;
+        const vig = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.36, vw / 2, vh / 2, Math.max(vw, vh) * 0.78);
+        vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+        vig.addColorStop(1, `rgba(2, 6, 23, ${0.18 + nightA * 0.25})`);
+        this._vigGrad = vig;
+      }
+      ctx.fillStyle = this._vigGrad; ctx.fillRect(0, 0, vw, vh);
     }
 
     drawWeatherParticles(ctx, game, season, weatherId, nightAlpha) {

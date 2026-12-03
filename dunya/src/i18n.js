@@ -181,6 +181,7 @@ window.YasamDunya = window.YasamDunya || {};
     'Anka Tüyü': 'Phoenix Feather', 'Enerji bittiğinde bayılmanı engeller!': 'Prevents fainting when Energy hits 0!',
 
     // Home decor, recipes, diplomas, quiz, photo spots
+    '📜 MACERA PANOSU & BAŞARIMLAR': '📜 ADVENTURE BOARD & TROPHIES',
     'Hayat Bölümleri [L]': 'Life Chapters [L]',
     'Seviye & XP': 'Level & XP',
     'Otonom Yaşam Swarm / Oto-Pilot [O]': 'Autonomous Life Swarm / Auto-Pilot [O]',

@@ -554,6 +554,12 @@ window.YasamDunya = window.YasamDunya || {};
         document.getElementById('valSfxVol').textContent = `${e.target.value}%`;
       });
       document.getElementById('btnFishCatch').addEventListener('click', () => { this.audio.unlock(); this.resolveFishingAttempt(); });
+      document.getElementById('interactPrompt')?.addEventListener('click', () => {
+        if (!this.canAct('any')) return;
+        this.audio.unlock();
+        if (this.scene === 'home') this.handleHomeInteract();
+        else this.handleInteract();
+      });
       document.getElementById('btnResetSave').addEventListener('click', () => {
         const msg = (YD.I18N && YD.I18N.getLang() === 'en')
           ? 'Reset your saved game and start fresh?'
@@ -2404,13 +2410,34 @@ window.YasamDunya = window.YasamDunya || {};
       }
       const box = document.getElementById('questList');
       if (box) {
+        const Q_ICONS = {
+          q_animals: '🐾', q_cook: '🍳', q_photo: '📸', q_uni: '🎓', q_forest: '🍄',
+          q_fish: '🎣', q_garden: '🌱', q_cafe: '☕', q_delivery: '📦', q_island: '🏝️',
+          q_mountain: '🏔️', q_park: '🏃', q_work: '💼', q_swim: '🏊'
+        };
         const qFrag = document.createDocumentFragment();
-        YD.QUESTS.forEach((q) => {
+        // Show active quests first, completed quests cleanly below
+        const ordered = [...YD.QUESTS].sort((a, b) => Number(this.questDone.has(a.id)) - Number(this.questDone.has(b.id)));
+        ordered.forEach((q) => {
           const done = this.questDone.has(q.id);
           const cur = Math.min(q.target, this.questProgress[q.id] || 0);
-          qFrag.appendChild(makeEl('div', { className: `quest-row ${done ? 'done' : ''}` },
-            makeEl('span', null, `${done ? '✅' : '⬜'} ${q.title}`),
-            makeEl('b', null, `${cur}/${q.target}`)
+          const pct = Math.min(100, Math.round((cur / Math.max(1, q.target)) * 100));
+          const ico = Q_ICONS[q.id] || '📜';
+          const fill = makeEl('div', { className: 'rpg-bar-fill' });
+          fill.style.width = `${pct}%`;
+          const moneyLbl = YD.fmtMoney ? YD.fmtMoney(q.rewardMoney) : `₺${q.rewardMoney}`;
+          const stampLbl = (YD.I18N && YD.I18N.getLang() === 'en') ? 'DONE ✓' : 'TAMAM ✓';
+          qFrag.appendChild(makeEl('div', { className: `rpg-quest-card ${done ? 'done' : ''}` },
+            makeEl('div', { className: 'rpg-quest-icon' }, done ? '🏆' : ico),
+            makeEl('div', { className: 'rpg-quest-body' },
+              makeEl('div', { className: 'rpg-quest-title' }, q.title),
+              makeEl('div', { className: 'rpg-bar-track' }, fill),
+              makeEl('div', { className: 'rpg-quest-foot' },
+                makeEl('span', { className: 'rpg-reward-gold' }, `🪙 +${moneyLbl}`),
+                makeEl('span', { className: 'rpg-reward-xp' }, `⭐ +${q.rewardXp} XP`),
+                makeEl('b', { className: 'rpg-quest-count' }, done ? stampLbl : `${cur}/${q.target}`)
+              )
+            )
           ));
         });
         box.replaceChildren(qFrag);
@@ -3725,98 +3752,147 @@ window.YasamDunya = window.YasamDunya || {};
     }
 
     updateHUD(biome) {
-      const setBar = (id, val) => {
-        const clamped = Math.max(0, Math.min(100, val));
-        const fill = document.getElementById(id);
-        if (!fill) return;
-        fill.style.width = `${clamped}%`;
-        const row = fill.closest('.mini-stat');
-        if (row) row.classList.toggle('low', clamped < 25);
-      };
-      setBar('statHealthFill', this.health);
-      setBar('statEnergyFill', this.energy);
-      setBar('statHungerFill', this.hunger);
-      setBar('statHappyFill', this.happiness);
+      // Cache DOM refs once & diff-check values to eliminate 60Hz DOM layout thrashing (v11.6)
+      if (!this._hud) {
+        const byId = (id) => document.getElementById(id);
+        this._hud = {
+          hFill: byId('statHealthFill'), eFill: byId('statEnergyFill'),
+          huFill: byId('statHungerFill'), haFill: byId('statHappyFill'),
+          hRow: byId('statHealthFill')?.closest('.mini-stat'),
+          eRow: byId('statEnergyFill')?.closest('.mini-stat'),
+          huRow: byId('statHungerFill')?.closest('.mini-stat'),
+          haRow: byId('statHappyFill')?.closest('.mini-stat'),
+          money: byId('moneyBadge'), level: byId('levelBadge'), xp: byId('xpFill'),
+          clock: byId('clockBadge'), biome: byId('biomeBadge'), buff: byId('buffBadge'),
+          car: byId('btnCar'), bike: byId('btnBike'), boat: byId('btnBoat'), season: byId('btnSeason'),
+          bottom: document.querySelector('.hud-bottom'),
+          sRole: byId('swarmRoleBadge'), sTask: byId('swarmActionText'),
+          dTgt: byId('deliveryTargetText'), dTim: byId('deliveryTimerText'), dDst: byId('deliveryDistText'),
+          prompt: byId('interactPrompt'),
+          prev: Object.create(null)
+        };
+      }
+      const H = this._hud, P = H.prev;
+      const setTxt = (el, k, v) => { if (el && P[k] !== v) { P[k] = v; el.textContent = v; } };
 
-      const mEl = document.getElementById('moneyBadge');
+      // Tactile RPG Interact Badge — instant response, zero DOM churn when unchanged
+      const prompt = this.scene === 'home' ? this.findNearestHomeInteraction() : this.findNearestInteraction();
+      const showPrompt = !!(prompt && !this.fishing.active && !this.barista.active && !this.hasOpenModal() && !this.player.inBoat);
+      if (H.prompt) {
+        if (showPrompt) {
+          const rawTxt = YD.tr ? YD.tr(prompt.text) : prompt.text;
+          if (P.prompt !== rawTxt) {
+            P.prompt = rawTxt;
+            const m = rawTxt.match(/^\[([^\]]+)\]\s*(.*)$/);
+            if (m) {
+              H.prompt.replaceChildren(
+                makeEl('kbd', { className: 'rpg-keycap' }, m[1]),
+                makeEl('span', { className: 'rpg-prompt-label' }, m[2])
+              );
+            } else {
+              H.prompt.replaceChildren(makeEl('span', { className: 'rpg-prompt-label' }, rawTxt));
+            }
+          }
+          if (H.prompt.classList.contains('hidden')) H.prompt.classList.remove('hidden');
+        } else if (!H.prompt.classList.contains('hidden')) {
+          H.prompt.classList.add('hidden');
+        }
+      }
+
+      // Throttle secondary HUD DOM updates to ~10 Hz (every 6th sim tick) for silky 60 FPS!
+      this._hudTick = (this._hudTick || 0) + 1;
+      if (this._hudTick % 6 !== 1) return;
+
+      const setBar = (fill, row, k, val) => {
+        const pct = Math.round(Math.max(0, Math.min(100, val)));
+        if (P[k] !== pct) {
+          P[k] = pct;
+          if (fill) fill.style.width = `${pct}%`;
+          if (row) row.classList.toggle('low', pct < 25);
+        }
+      };
+      setBar(H.hFill, H.hRow, 'h', this.health);
+      setBar(H.eFill, H.eRow, 'e', this.energy);
+      setBar(H.huFill, H.huRow, 'hu', this.hunger);
+      setBar(H.haFill, H.haRow, 'ha', this.happiness);
+
       const mNow = Math.floor(this.money);
-      mEl.textContent = YD.fmtMoney ? YD.fmtMoney(mNow) : `₺${mNow.toLocaleString()}`;
-      if (this.lastMoneyShown !== null && mNow > this.lastMoneyShown) {
-        mEl.classList.remove('money-pop');
-        void mEl.offsetWidth;
-        mEl.classList.add('money-pop');
+      const mStr = YD.fmtMoney ? YD.fmtMoney(mNow) : `₺${mNow.toLocaleString()}`;
+      if (H.money && P.money !== mStr) {
+        P.money = mStr;
+        H.money.textContent = mStr;
+        if (this.lastMoneyShown !== null && mNow > this.lastMoneyShown) {
+          H.money.classList.remove('money-pop');
+          void H.money.offsetWidth;
+          H.money.classList.add('money-pop');
+        }
       }
       this.lastMoneyShown = mNow;
-      document.getElementById('levelBadge').textContent = `LV ${this.level}`;
-      const xpEl = document.getElementById('xpFill');
-      if (xpEl) xpEl.style.width = `${Math.max(0, Math.min(100, (this.xp / Math.max(1, this.level * 100)) * 100))}%`;
+      setTxt(H.level, 'lv', `LV ${this.level}`);
+      const xpPct = Math.round(Math.max(0, Math.min(100, (this.xp / Math.max(1, this.level * 100)) * 100)));
+      if (H.xp && P.xp !== xpPct) { P.xp = xpPct; H.xp.style.width = `${xpPct}%`; }
 
       const hrs = Math.floor(this.timeMinutes / 60) % 24;
       const mins = Math.floor(this.timeMinutes % 60);
       const s = YD.SEASONS[this.seasonIdx], w = YD.WEATHERS[this.weatherIdx];
-      const clockTxt = `${s.icon} GÜN ${this.day} • YAŞ ${this.age} • ${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')} • ${w.icon}`;
-      document.getElementById('clockBadge').textContent = YD.tr ? YD.tr(clockTxt) : clockTxt;
-      const biomeTxt = biome === 'home' ? '🏠 EVİNİN İÇİ' : this.world.getBiomeLabel(biome);
-      document.getElementById('biomeBadge').textContent = YD.tr ? YD.tr(biomeTxt) : biomeTxt;
+      const clockKey = `${this.day}:${this.age}:${this.seasonIdx}:${this.weatherIdx}:${hrs}:${mins}:${YD.I18N ? YD.I18N.getLang() : 'tr'}`;
+      if (P.clockKey !== clockKey) {
+        P.clockKey = clockKey;
+        const clockTxt = `${s.icon} GÜN ${this.day} • YAŞ ${this.age} • ${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')} • ${w.icon}`;
+        if (H.clock) H.clock.textContent = YD.tr ? YD.tr(clockTxt) : clockTxt;
+      }
+      const biomeKey = `${biome}:${this.chapterIdx}:${YD.I18N ? YD.I18N.getLang() : 'tr'}`;
+      if (P.biomeKey !== biomeKey) {
+        P.biomeKey = biomeKey;
+        const biomeTxt = biome === 'home' ? '🏠 EVİNİN İÇİ' : this.world.getBiomeLabel(biome);
+        if (H.biome) H.biome.textContent = YD.tr ? YD.tr(biomeTxt) : biomeTxt;
+      }
 
-      // Active buff badge (sunny energy bonus, rain auto-watering, festival)
-      const buffEl = document.getElementById('buffBadge');
-      if (buffEl) {
+      if (H.buff) {
         const isEn = YD.I18N && YD.I18N.getLang() === 'en';
         let buffTxt = '';
         if (this.dailyEventIdx === 1) buffTxt = isEn ? '🎉 2x Beach' : '🎉 2x Sahil';
         else if (w.id === 'storm') buffTxt = isEn ? '⚡ +35% Fish' : '⚡ +35% Balık';
         else if (w.id === 'rain') buffTxt = isEn ? '🌧️ Auto-Water' : '🌧️ Oto-Sulama';
         else if (w.id === 'clear' && (this.seasonIdx === 0 || this.seasonIdx === 1)) buffTxt = isEn ? '☀️ +20% Energy' : '☀️ +20% Enerji';
-        buffEl.textContent = buffTxt;
-        buffEl.classList.toggle('hidden', !buffTxt);
+        if (P.buff !== buffTxt) {
+          P.buff = buffTxt;
+          H.buff.textContent = buffTxt;
+          H.buff.classList.toggle('hidden', !buffTxt);
+        }
       }
 
-      // Sync quick-dock active & locked visual states
-      const syncDock = (id, owned, active) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.classList.toggle('locked', !owned);
-        el.classList.toggle('active', !!active);
+      const syncDock = (el, k, owned, active) => {
+        const st = `${owned ? 1 : 0}:${active ? 1 : 0}`;
+        if (el && P[k] !== st) { P[k] = st; el.classList.toggle('locked', !owned); el.classList.toggle('active', !!active); }
       };
-      syncDock('btnCar', this.inventory.has('car'), this.player.inCar);
-      syncDock('btnBike', this.inventory.has('bike'), this.player.onBike);
-      syncDock('btnBoat', this.inventory.has('boat'), this.player.inBoat);
-      syncDock('btnSeason', this.inventory.has('hourglass'), false);
+      syncDock(H.car, 'dCar', this.inventory.has('car'), this.player.inCar);
+      syncDock(H.bike, 'dBike', this.inventory.has('bike'), this.player.onBike);
+      syncDock(H.boat, 'dBoat', this.inventory.has('boat'), this.player.inBoat);
+      syncDock(H.season, 'dSea', this.inventory.has('hourglass'), false);
 
       if (this.chapters) {
         this.chapters.updateChip();
         if (this.chapterOpen && !this.chapters.ch.final) {
           this.chapterRefreshT = (this.chapterRefreshT || 0) + 1;
-          if (this.chapterRefreshT % 30 === 0) this.chapters.renderModal();
+          if (this.chapterRefreshT % 5 === 0) this.chapters.renderModal();
         }
       }
 
-      const bottomBar = document.querySelector('.hud-bottom');
-      if (bottomBar) bottomBar.classList.toggle('hidden', this.scene === 'home');
+      const isHome = this.scene === 'home';
+      if (H.bottom && P.isHome !== isHome) { P.isHome = isHome; H.bottom.classList.toggle('hidden', isHome); }
 
       if (this.autoPilot.active) {
-        const rEl = document.getElementById('swarmRoleBadge');
-        const tEl = document.getElementById('swarmActionText');
-        if (rEl) rEl.textContent = YD.tr ? YD.tr(this.autoPilot.role) : this.autoPilot.role;
-        if (tEl) tEl.textContent = YD.tr ? YD.tr(this.autoPilot.task) : this.autoPilot.task;
+        setTxt(H.sRole, 'sRole', YD.tr ? YD.tr(this.autoPilot.role) : this.autoPilot.role);
+        setTxt(H.sTask, 'sTask', YD.tr ? YD.tr(this.autoPilot.task) : this.autoPilot.task);
       }
 
       if (this.delivery.active && this.delivery.target) {
         const distM = Math.round(Math.hypot(this.player.x - this.delivery.target.x, this.player.y - this.delivery.target.y) / 4);
         const delTxt = `📦 Hedef: ${this.delivery.target.name}`;
-        document.getElementById('deliveryTargetText').textContent = YD.tr ? YD.tr(delTxt) : delTxt;
-        document.getElementById('deliveryTimerText').textContent = `${Math.ceil(this.delivery.timeLeft)}s`;
-        document.getElementById('deliveryDistText').textContent = `${distM}m`;
-      }
-
-      const prompt = this.scene === 'home' ? this.findNearestHomeInteraction() : this.findNearestInteraction();
-      const promptEl = document.getElementById('interactPrompt');
-      if (prompt && !this.fishing.active && !this.barista.active && !this.hasOpenModal() && !this.player.inBoat) {
-        promptEl.textContent = YD.tr ? YD.tr(prompt.text) : prompt.text;
-        promptEl.classList.remove('hidden');
-      } else {
-        promptEl.classList.add('hidden');
+        setTxt(H.dTgt, 'dTgt', YD.tr ? YD.tr(delTxt) : delTxt);
+        setTxt(H.dTim, 'dTim', `${Math.ceil(this.delivery.timeLeft)}s`);
+        setTxt(H.dDst, 'dDst', `${distM}m`);
       }
 
       this.updateGuideHUD();
@@ -3832,6 +3908,8 @@ window.YasamDunya = window.YasamDunya || {};
       this.lastTime = ts;
       if (!(frame > 0)) frame = 0;
       if (frame > 0.25) frame = FIXED_DT; // returning from background tab: resume, don't fast-forward
+      // Snap ~60Hz RAF jitter (15–18.5ms) cleanly to FIXED_DT so 60Hz screens never stutter 0-2-0-2!
+      if (Math.abs(frame - FIXED_DT) < 0.0022) frame = FIXED_DT;
       this.simAcc = (this.simAcc || 0) + frame;
 
       const p = this.player;
