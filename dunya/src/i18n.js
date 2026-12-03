@@ -183,6 +183,7 @@ window.YasamDunya = window.YasamDunya || {};
     // Home decor, recipes, diplomas, quiz, photo spots
     'Hayat Bölümleri [L]': 'Life Chapters [L]',
     'Hayat Bölümleri, Dostlar & Vicdan': 'Life Chapters, Friends & Conscience',
+    '🌧️ Yağmur bahçendeki tüm bitkileri suladı!': '🌧️ Rain automatically watered all your garden crops!',
     'Espresso Makinesi': 'Espresso Machine', 'Her sabah +15 Mutluluk ve dinç uyanış!': '+15 Mood every morning & fresh espresso!',
     'Oyun & İş PC\'si': 'Work & Gaming PC', 'Evden Remote Çalışma (+₺95 & +22 XP) açılır!': 'Unlocks Remote Work from home (+$95 & +22 XP)!',
     'Lüks Koltuk & TV': 'Cozy Sofa & TV', 'Evde film molası (+35 Mutluluk) açılır!': 'Unlocks Movie Night at home (+35 Mood)!',
@@ -518,6 +519,8 @@ window.YasamDunya = window.YasamDunya || {};
     ['Ziraat & Botanik Diploması', 'Botany & Agriculture Diploma'],
     ['Ekonomi & Finans Diploması', 'Economics & Finance Diploma'],
     ['Gastronomi & Şeflik Akademisi', 'Culinary Arts Diploma'],
+    ['Hayalindeki Ev', 'Dream Home'],
+    ['DIŞARI ÇIK (Şehir)', 'GO OUTSIDE (City)'],
     ['Barista Ela', 'Barista Ella'], ['Balıkçı Hasan', 'Fisher Sam'], ['Ormancı Kerim', 'Ranger Owen'],
     ['Dağcı Alp', 'Climber Leo'], ['Koşucu Deniz', 'Runner Maya'], ['Antikacı Bilge', 'Sage Nora'],
     ['Güneşli Şehir', 'Sunny City'], ['Kuzey Ormanı', 'Northern Forest'], ['Tropik Sahil', 'Tropical Beach'],

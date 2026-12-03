@@ -645,3 +645,6 @@ canvas#gameCanvas { display: block; width: 100vw; height: 100vh; }
 .chapter-verdict.hell { background: rgba(127, 29, 29, 0.4); color: #fecaca; border: 1px solid rgba(248, 113, 113, 0.5); }
 .chapter-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .chapter-actions .hud-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+@keyframes moneyPop { 0% { transform: scale(1); } 35% { transform: scale(1.22); color: #fde047; } 100% { transform: scale(1); } }
+.money-pop { display: inline-block; animation: moneyPop 0.36s ease; }

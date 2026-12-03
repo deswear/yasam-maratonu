@@ -128,7 +128,10 @@ window.YasamDunya = window.YasamDunya || {};
       this.viewBox = viewBox;
 
       ctx.save();
-      ctx.translate(vw / 2, vh / 2);
+      const shakeMag = (game.camShake || 0) * 8;
+      const sxOff = shakeMag > 0.1 ? (Math.random() - 0.5) * shakeMag : 0;
+      const syOff = shakeMag > 0.1 ? (Math.random() - 0.5) * shakeMag : 0;
+      ctx.translate(vw / 2 + sxOff, vh / 2 + syOff);
       ctx.scale(game.cam.zoom, game.cam.zoom);
       ctx.translate(-game.cam.x, -game.cam.y);
 
@@ -1085,6 +1088,13 @@ window.YasamDunya = window.YasamDunya || {};
       ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'; ctx.beginPath(); ctx.ellipse(2, 5, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
       const swing = Math.sin(c.walkCycle || 0) * 4.5;
 
+      // Walking shoes peeking out in sync with stride
+      if (!onBike && Math.abs(swing) > 0.4) {
+        ctx.fillStyle = '#1e293b'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(-swing * 1.1, -6.5, 4.5, 2.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(swing * 1.1, 6.5, 4.5, 2.8, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
       // Traveler Backpack on Player!
       if (isPlayer) {
         ctx.fillStyle = '#d97706'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2.2;
@@ -1107,11 +1117,45 @@ window.YasamDunya = window.YasamDunya || {};
       ctx.beginPath(); ctx.arc(8 + swing, -13, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.arc(8 - swing, 13, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       ctx.beginPath(); ctx.arc(2, 0, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = isPlayer ? '#1e1b18' : '#78350f';
+
+      // Expressive directional eyes
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(7.5, -3.4, 1.5, 0, Math.PI * 2); ctx.arc(7.5, 3.4, 1.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(8.0, -3.9, 0.55, 0, Math.PI * 2); ctx.arc(8.0, 2.9, 0.55, 0, Math.PI * 2); ctx.fill();
+
+      // Hair color variety + elder silver hair
+      const nm = c.name || '';
+      const isElder = /Hoca|Teyze|Amca|Schmidt/.test(nm);
+      const isChef = /Köfteci|Dönerci|Simitçi|Kahveci/.test(nm);
+      const isSailor = /Balıkçı|Kaptan/.test(nm);
+      const isPainter = /Ressam/.test(nm);
+      const hairPal = ['#451a03', '#78350f', '#1e1b18', '#92400e', '#b45309'];
+      let hIdx = 0;
+      for (let i = 0; i < nm.length; i++) hIdx = (hIdx + nm.charCodeAt(i)) % hairPal.length;
+      ctx.fillStyle = isPlayer ? '#1e1b18' : (isElder ? '#cbd5e1' : hairPal[hIdx]);
       ctx.beginPath(); ctx.arc(0, 0, 9.5, Math.PI * 0.52, Math.PI * 1.48); ctx.fill();
       // Hair highlight sheen
       ctx.fillStyle = 'rgba(255,255,255,0.32)';
       ctx.beginPath(); ctx.arc(-2, -3, 3.2, 0, Math.PI * 2); ctx.fill();
+
+      // Role-based NPC hats & accessories
+      if (!isPlayer) {
+        if (isChef) {
+          ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(-1, 0, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (isSailor) {
+          ctx.fillStyle = '#1e3a8a'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(0, 0, 8.2, Math.PI * 0.4, Math.PI * 1.6); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = '#facc15'; ctx.fillRect(4, -5, 3, 10);
+        } else if (isPainter) {
+          ctx.fillStyle = '#7c3aed'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.ellipse(-1.5, -1, 8.5, 7, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        } else if (isElder) {
+          ctx.strokeStyle = '#fde047'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(7.5, -3.5, 2.6, 0, Math.PI * 2); ctx.arc(7.5, 3.5, 2.6, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
 
       ctx.restore();
 
@@ -1401,20 +1445,53 @@ window.YasamDunya = window.YasamDunya || {};
     }
 
     drawWeatherParticles(ctx, game, season, weatherId, nightAlpha) {
+      const now = performance.now() * 0.001;
       const inMountain = game.player.y < YD.MOUNTAIN_Y;
+
+      // Subtle twinkling night stars on clear nights
+      if (nightAlpha > 0.16 && weatherId === 'clear') {
+        const vw = game.viewW, vh = game.viewH;
+        for (let i = 0; i < 24; i++) {
+          const sx = ((i * 197 + 41) % 997) / 997 * vw;
+          const sy = ((i * 113 + 17) % 503) / 503 * (vh * 0.42);
+          const tw = (0.3 + 0.7 * Math.abs(Math.sin(now * 2.1 + i * 1.7))) * Math.min(1, nightAlpha * 2.2);
+          ctx.fillStyle = `rgba(254, 249, 195, ${tw * 0.65})`;
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+      }
+
       if (weatherId === 'rain' || weatherId === 'storm') {
-        ctx.strokeStyle = weatherId === 'storm' ? 'rgba(186, 230, 253, 0.72)' : 'rgba(147, 197, 253, 0.58)';
+        ctx.strokeStyle = weatherId === 'storm' ? 'rgba(186, 230, 253, 0.76)' : 'rgba(147, 197, 253, 0.6)';
         ctx.lineWidth = weatherId === 'storm' ? 2.2 : 1.5;
         ctx.beginPath();
         for (const wp of game.weatherParticles) { ctx.moveTo(wp.x, wp.y); ctx.lineTo(wp.x - 10, wp.y + 24); }
         ctx.stroke();
+
+        // Ground rain splash ripples
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.42)';
+        ctx.lineWidth = 1.2;
+        const count = weatherId === 'storm' ? 16 : 9;
+        for (let i = 0; i < count; i++) {
+          const phase = (now * 2.4 + i * 0.37) % 1;
+          const rx = ((i * 251 + Math.floor(now * 2.4 + i * 0.37) * 97) % 1000) / 1000 * game.viewW;
+          const ry = ((i * 173 + Math.floor(now * 2.4 + i * 0.37) * 61) % 1000) / 1000 * game.viewH;
+          ctx.globalAlpha = (1 - phase) * 0.55;
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, 2 + phase * 10, 1 + phase * 4.5, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
         return;
       }
       const snowing = weatherId === 'snow' || season.id === 'winter' || inMountain;
       if (!snowing && (nightAlpha > 0.2 || !season.particle)) return;
-      for (const wp of game.weatherParticles) {
-        ctx.fillStyle = snowing ? '#ffffff' : season.particle;
-        ctx.beginPath(); ctx.arc(wp.x, wp.y, snowing ? wp.r * 1.15 : wp.r, 0, Math.PI * 2); ctx.fill();
+      for (let i = 0; i < game.weatherParticles.length; i++) {
+        const wp = game.weatherParticles[i];
+        const drift = Math.sin(now * 2.2 + i) * 5;
+        ctx.fillStyle = snowing ? 'rgba(255, 255, 255, 0.92)' : season.particle;
+        ctx.beginPath();
+        ctx.arc(wp.x + drift, wp.y, snowing ? wp.r * 1.15 : wp.r, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 
@@ -1623,8 +1700,12 @@ window.YasamDunya = window.YasamDunya || {};
 
       // Sunlit / Starry Window reflecting real time of day outside!
       const nightAlpha = this.getNightAlpha(game.timeMinutes);
+      const hrNow = (game.timeMinutes / 60) % 24;
+      const wId = YD.WEATHERS[game.weatherIdx] ? YD.WEATHERS[game.weatherIdx].id : 'clear';
       const winX = room.w / 2 - 58, winY = 10, winW = 116, winH = 42;
-      ctx.fillStyle = nightAlpha > 0.25 ? '#0f172a' : '#38bdf8';
+      ctx.fillStyle = nightAlpha > 0.25 ? '#0f172a'
+        : (hrNow >= 16.5 && hrNow < 19.5 ? '#fb923c'
+        : (wId === 'rain' || wId === 'storm' ? '#475569' : '#38bdf8'));
       ctx.fillRect(winX, winY, winW, winH);
       if (nightAlpha > 0.25) {
         ctx.fillStyle = '#fde047';
@@ -1635,12 +1716,30 @@ window.YasamDunya = window.YasamDunya || {};
       } else {
         ctx.fillStyle = '#fde047';
         ctx.beginPath(); ctx.arc(winX + 88, winY + 15, 9, 0, Math.PI * 2); ctx.fill();
-        // Warm sunbeam shaft onto floor!
-        ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
-        ctx.beginPath();
-        ctx.moveTo(winX, 64); ctx.lineTo(winX + winW, 64);
-        ctx.lineTo(winX + winW + 45, 220); ctx.lineTo(winX - 45, 220);
-        ctx.closePath(); ctx.fill();
+        if (wId === 'clear') {
+          // Warm sunbeam shaft onto floor!
+          ctx.fillStyle = hrNow >= 16.5 ? 'rgba(251, 146, 60, 0.16)' : 'rgba(254, 240, 138, 0.14)';
+          ctx.beginPath();
+          ctx.moveTo(winX, 64); ctx.lineTo(winX + winW, 64);
+          ctx.lineTo(winX + winW + 45, 220); ctx.lineTo(winX - 45, 220);
+          ctx.closePath(); ctx.fill();
+        }
+      }
+      // Rain streaks or snow visible right through the apartment window!
+      if (wId === 'rain' || wId === 'storm') {
+        ctx.strokeStyle = 'rgba(186, 230, 253, 0.72)'; ctx.lineWidth = 1.4;
+        for (let i = 0; i < 9; i++) {
+          const rx = winX + 8 + ((i * 13 + now * 22) % (winW - 14));
+          const ry = winY + 4 + ((i * 9 + now * 65) % (winH - 12));
+          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 3, ry + 7); ctx.stroke();
+        }
+      } else if (wId === 'snow' || YD.SEASONS[game.seasonIdx].id === 'winter') {
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < 8; i++) {
+          const sx = winX + 8 + ((i * 15 + Math.sin(now + i) * 6) % (winW - 12));
+          const sy = winY + 4 + ((i * 11 + now * 18) % (winH - 8));
+          ctx.beginPath(); ctx.arc(sx, sy, 1.8, 0, Math.PI * 2); ctx.fill();
+        }
       }
       ctx.strokeStyle = '#78350f'; ctx.lineWidth = 4;
       ctx.strokeRect(winX, winY, winW, winH);
@@ -1657,16 +1756,43 @@ window.YasamDunya = window.YasamDunya || {};
       drawFrame(218, 15, 40, 28, '#bae6fd', '#16a34a');
       drawFrame(422, 15, 40, 28, '#fecdd3', '#0284c7');
 
-      // Cozy Woven Living-Room Rug in center
+      // Cozy Woven Turkish Kilim Rug in center with diamond medallion & tassels
+      const rugX = room.w / 2 - 125, rugY = room.h / 2 - 62, rugW = 250, rugH = 136;
+      // Golden fringe tassels on left & right edges
+      ctx.strokeStyle = '#fef3c7'; ctx.lineWidth = 2;
+      for (let ty = rugY + 10; ty <= rugY + rugH - 10; ty += 10) {
+        ctx.beginPath();
+        ctx.moveTo(rugX - 7, ty); ctx.lineTo(rugX, ty);
+        ctx.moveTo(rugX + rugW, ty); ctx.lineTo(rugX + rugW + 7, ty);
+        ctx.stroke();
+      }
       ctx.fillStyle = '#9f1239';
       ctx.strokeStyle = '#fde047';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      if (ctx.roundRect) ctx.roundRect(room.w / 2 - 125, room.h / 2 - 62, 250, 136, 12);
-      else ctx.rect(room.w / 2 - 125, room.h / 2 - 62, 250, 136);
+      if (ctx.roundRect) ctx.roundRect(rugX, rugY, rugW, rugH, 10);
+      else ctx.rect(rugX, rugY, rugW, rugH);
       ctx.fill(); ctx.stroke();
       ctx.strokeStyle = 'rgba(254, 240, 138, 0.45)'; ctx.lineWidth = 2;
-      ctx.strokeRect(room.w / 2 - 110, room.h / 2 - 48, 220, 108);
+      ctx.strokeRect(rugX + 14, rugY + 14, rugW - 28, rugH - 28);
+      // Central kilim diamond medallion
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.22)';
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.65)'; ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(room.w / 2, rugY + 28);
+      ctx.lineTo(room.w / 2 + 44, rugY + rugH / 2);
+      ctx.lineTo(room.w / 2, rugY + rugH - 28);
+      ctx.lineTo(room.w / 2 - 44, rugY + rugH / 2);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+
+      // Warm cozy ambient floor-lamp glow pools at night
+      if (nightAlpha > 0.14) {
+        const lGlow = ctx.createRadialGradient(room.w / 2, room.h / 2, 30, room.w / 2, room.h / 2, 260);
+        lGlow.addColorStop(0, `rgba(254, 215, 170, ${nightAlpha * 0.28})`);
+        lGlow.addColorStop(1, 'rgba(15, 23, 42, 0)');
+        ctx.fillStyle = lGlow;
+        ctx.fillRect(0, 64, room.w, room.h - 64);
+      }
 
       // Helper for rounded rects inside room
       const rrect = (x, y, w, h, r) => {
@@ -1826,14 +1952,16 @@ window.YasamDunya = window.YasamDunya || {};
           // Oak home-office desk + monitor + keyboard + mouse + mug + chair
           ctx.fillStyle = '#7c4a26'; ctx.strokeStyle = '#2b1307'; ctx.lineWidth = 2;
           rrect(sx, sy, sp.w, sp.h - 12, 6); ctx.fill(); ctx.stroke();
-          // Curved dark monitor with glowing screen
+          // Curved dark monitor with animated glowing screen
           ctx.fillStyle = '#0f172a';
           rrect(sx + 18, sy + 5, sp.w - 36, 20, 3); ctx.fill();
           ctx.fillStyle = '#0ea5e9';
           ctx.fillRect(sx + 21, sy + 8, sp.w - 42, 13);
           ctx.fillStyle = '#bae6fd';
-          ctx.fillRect(sx + 24, sy + 11, 22, 2);
-          ctx.fillRect(sx + 24, sy + 15, 34, 2);
+          const blink = Math.floor(now * 2.5) % 2 === 0;
+          ctx.fillRect(sx + 24, sy + 10, 18 + Math.sin(now * 1.4) * 6, 2);
+          ctx.fillRect(sx + 24, sy + 14, 28, 2);
+          if (blink) { ctx.fillStyle = '#fde047'; ctx.fillRect(sx + 54, sy + 14, 3, 2); }
           // Keyboard & mouse
           ctx.fillStyle = '#1e293b';
           rrect(sx + 24, sy + 30, 44, 11, 2); ctx.fill();

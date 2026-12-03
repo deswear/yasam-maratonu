@@ -137,6 +137,8 @@ window.YasamDunya = window.YasamDunya || {};
       this.weatherTimer = 55;
       this.lightningTimer = 6;
       this.lightningFlash = 0;
+      this.camShake = 0;
+      this.lastMoneyShown = null;
       this.timeMinutes = 8 * 60;
       this.money = 160;
       this.bankBalance = 0;
@@ -746,6 +748,7 @@ window.YasamDunya = window.YasamDunya || {};
         this.xp -= needed; this.level++;
         const career = YD.getCareer(this.level);
         this.audio.levelUp();
+        this.camShake = Math.max(this.camShake || 0, 0.35);
         this.popup(this.player.x, this.player.y - 45, `SEVİYE ${this.level}! 🌟`, '#fde047');
         this.showToast(`🌟 Seviye ${this.level} • Unvan: ${career.title}!`);
         this.burst(this.player.x, this.player.y, '#fde047', 22);
@@ -907,11 +910,25 @@ window.YasamDunya = window.YasamDunya || {};
       document.getElementById('minimapBox').classList.toggle('hidden', !this.minimapVisible);
     }
 
+    autoWaterGardenFromRain(showNotice = true) {
+      let wateredAny = 0;
+      for (const plot of this.world.gardenPlots) {
+        if (plot.crop && !plot.watered && plot.growth < 1) {
+          plot.watered = true;
+          wateredAny++;
+        }
+      }
+      if (wateredAny > 0 && showNotice) {
+        this.showToast('🌧️ Yağmur bahçendeki tüm bitkileri suladı!');
+      }
+    }
+
     cycleWeather() {
       this.weatherIdx = (this.weatherIdx + 1) % YD.WEATHERS.length;
       const w = YD.WEATHERS[this.weatherIdx];
       this.popup(this.player.x, this.player.y - 36, `${w.icon} HAVA: ${w.name.toUpperCase()}`, '#38bdf8');
-      if (w.id === 'storm') { this.lightningFlash = 0.8; this.audio.thunder(); }
+      if (w.id === 'storm') { this.lightningFlash = 0.8; this.camShake = 0.65; this.audio.thunder(); }
+      if (w.id === 'rain' || w.id === 'storm') this.autoWaterGardenFromRain(true);
     }
 
     toggleBike() {
@@ -2109,6 +2126,7 @@ window.YasamDunya = window.YasamDunya || {};
       if (this.carHitInvuln > 0) return;
       this.carHitInvuln = 1.25;
       this.damageFlash = 0.85;
+      this.camShake = 0.9;
       this.audio.carHorn(); this.audio.miss();
 
       const p = this.player;
@@ -2811,6 +2829,7 @@ window.YasamDunya = window.YasamDunya || {};
 
       const r = Math.random();
       this.weatherIdx = this.seasonIdx === 3 ? (r < 0.6 ? 3 : 0) : (r < 0.58 ? 0 : (r < 0.85 ? 1 : 2));
+      if (this.weatherIdx === 1 || this.weatherIdx === 2) this.autoWaterGardenFromRain(false);
       this.dailyEventIdx = Math.floor(Math.random() * YD.DAILY_EVENTS.length);
 
       if (this.todayPath.length > 5) {
@@ -3339,6 +3358,7 @@ window.YasamDunya = window.YasamDunya || {};
 
     update(dt) {
       this.damageFlash = Math.max(0, this.damageFlash - dt * 2.2);
+      this.camShake = Math.max(0, (this.camShake || 0) - dt * 2.8);
       this.carHitInvuln = Math.max(0, this.carHitInvuln - dt);
       this.cameraFlash = Math.max(0, this.cameraFlash - dt * 1.45);
       this.cameraCd = Math.max(0, this.cameraCd - dt);
@@ -3521,7 +3541,8 @@ window.YasamDunya = window.YasamDunya || {};
             if (this.swimQuestTimer >= 2.2) this.advanceQuest('q_swim', 1);
           }
         }
-        this.energy = Math.max(0, this.energy - (sprinting ? 2.2 : (p.swimming ? 1.4 : 0.4)) * dt);
+        const sunnyBonus = (this.weatherIdx === 0 && (this.seasonIdx === 0 || this.seasonIdx === 1)) ? 0.8 : 1.0;
+        this.energy = Math.max(0, this.energy - (sprinting ? 2.2 : (p.swimming ? 1.4 : 0.4)) * sunnyBonus * dt);
       }
 
       // Express Delivery countdown & automatic arrival detection!
@@ -3660,7 +3681,15 @@ window.YasamDunya = window.YasamDunya || {};
       document.getElementById('statHungerFill').style.width = `${this.hunger}%`;
       document.getElementById('statHappyFill').style.width = `${this.happiness}%`;
 
-      document.getElementById('moneyBadge').textContent = YD.fmtMoney ? YD.fmtMoney(this.money) : `₺${Math.floor(this.money).toLocaleString()}`;
+      const mEl = document.getElementById('moneyBadge');
+      const mNow = Math.floor(this.money);
+      mEl.textContent = YD.fmtMoney ? YD.fmtMoney(mNow) : `₺${mNow.toLocaleString()}`;
+      if (this.lastMoneyShown !== null && mNow > this.lastMoneyShown) {
+        mEl.classList.remove('money-pop');
+        void mEl.offsetWidth;
+        mEl.classList.add('money-pop');
+      }
+      this.lastMoneyShown = mNow;
       document.getElementById('levelBadge').textContent = `LV ${this.level}`;
 
       const hrs = Math.floor(this.timeMinutes / 60) % 24;
