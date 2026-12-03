@@ -159,7 +159,10 @@ window.YasamDunya = window.YasamDunya || {};
         this.drawPlayerBoat(ctx, game.parkedBoat.x, game.parkedBoat.y, game.parkedBoat.angle, false, now);
       }
 
-      for (const npc of game.npcs) this.drawCharacter(ctx, npc, false, false, false, now);
+      for (const npc of game.npcs) {
+        if (!this.inView(npc.x, npc.y, 90)) continue;
+        this.drawCharacter(ctx, npc, false, false, false, now, game);
+      }
 
       if (game.pet && !game.player.inBoat) this.drawPet(ctx, game.pet, game.world, now);
 
@@ -375,8 +378,21 @@ window.YasamDunya = window.YasamDunya || {};
       ctx.fillStyle = seaGrad;
       ctx.fillRect(0, YD.SEA_Y, YD.WORLD_W, YD.WORLD_H - YD.SEA_Y);
 
+      // Wet-sand shoreline strip for natural beach-to-water depth
+      ctx.fillStyle = 'rgba(146, 64, 14, 0.24)';
+      ctx.beginPath();
+      ctx.moveTo(0, YD.SEA_Y - 22);
+      for (let wx = 0; wx <= YD.WORLD_W; wx += 80) {
+        const lap = Math.sin(wx * 0.012 + now * 2.2) * 7;
+        ctx.lineTo(wx, YD.SEA_Y - 14 + lap);
+      }
+      ctx.lineTo(YD.WORLD_W, YD.SEA_Y + 6);
+      ctx.lineTo(0, YD.SEA_Y + 6);
+      ctx.closePath();
+      ctx.fill();
+
       // Animated Lapping Shoreline Foam Curve!
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
       ctx.beginPath();
       ctx.moveTo(0, YD.SEA_Y);
       for (let wx = 0; wx <= YD.WORLD_W; wx += 80) {
@@ -1027,7 +1043,7 @@ window.YasamDunya = window.YasamDunya || {};
       ctx.restore();
     }
 
-    drawCharacter(ctx, c, isPlayer, swimming, onBike, now) {
+    drawCharacter(ctx, c, isPlayer, swimming, onBike, now, game) {
       ctx.save(); ctx.translate(c.x, c.y);
       if (swimming) {
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'; ctx.lineWidth = 2.5;
@@ -1040,6 +1056,21 @@ window.YasamDunya = window.YasamDunya || {};
         ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(0, 0, 9.5, Math.PI * 0.55, Math.PI * 1.45); ctx.fill();
         ctx.restore(); return;
       }
+
+      // Subtle golden ground halo under recurring old friends who haven't been greeted yet
+      if (!isPlayer && game && game.chapters && c.recurring && !game.chapters.isReunited(c.name)) {
+        const pastH = c.knowsVia ? game.chapters.hearts(c.knowsVia) : game.chapters.hearts(c.name);
+        if (pastH > 0) {
+          const pulse = 22 + Math.sin(now * 4.5) * 3.5;
+          ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(0, 2, pulse, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+
+      // Gentle breathing bob
+      const breathe = 1 + Math.sin(now * 3.2 + (c.x || 0) * 0.05) * 0.025;
+      ctx.scale(breathe, 2 - breathe);
       ctx.rotate(c.angle);
 
       if (onBike) {
@@ -1051,7 +1082,7 @@ window.YasamDunya = window.YasamDunya || {};
         ctx.fillRect(18, -7, 8, 14); ctx.strokeRect(18, -7, 8, 14);
       }
 
-      ctx.fillStyle = 'rgba(0,0,0,0.24)'; ctx.beginPath(); ctx.ellipse(2, 5, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'; ctx.beginPath(); ctx.ellipse(2, 5, 16, 13, 0, 0, Math.PI * 2); ctx.fill();
       const swing = Math.sin(c.walkCycle || 0) * 4.5;
 
       // Traveler Backpack on Player!
@@ -1063,7 +1094,7 @@ window.YasamDunya = window.YasamDunya || {};
         ctx.fill(); ctx.stroke();
       }
 
-      ctx.fillStyle = c.color || '#38bdf8'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2.8;
+      ctx.fillStyle = c.color || '#38bdf8'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2.6;
       ctx.beginPath(); ctx.ellipse(0, 0, 12, 17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
       // Scarf collar accent
@@ -1079,15 +1110,31 @@ window.YasamDunya = window.YasamDunya || {};
       ctx.fillStyle = isPlayer ? '#1e1b18' : '#78350f';
       ctx.beginPath(); ctx.arc(0, 0, 9.5, Math.PI * 0.52, Math.PI * 1.48); ctx.fill();
       // Hair highlight sheen
-      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      ctx.fillStyle = 'rgba(255,255,255,0.32)';
       ctx.beginPath(); ctx.arc(-2, -3, 3.2, 0, Math.PI * 2); ctx.fill();
 
       ctx.restore();
 
       if (!isPlayer) {
-        ctx.font = 'bold 10px "Courier New", monospace'; ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(15,23,42,0.78)'; ctx.fillRect(c.x - 44, c.y - 32, 88, 13);
-        ctx.fillStyle = '#fde047'; ctx.fillText(c.name, c.x, c.y - 22); ctx.textAlign = 'left';
+        const label = c.displayName || c.name;
+        const hearts = (game && game.npcHearts && game.npcHearts[c.name]) || 0;
+        const fullLabel = hearts > 0 ? `${label} ${'♥'.repeat(Math.min(5, hearts))}` : label;
+        ctx.save();
+        ctx.font = '800 10.5px "Trebuchet MS", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        const tw = ctx.measureText(fullLabel).width;
+        const pw = Math.max(58, tw + 14), ph = 17;
+        const px = c.x - pw / 2, py = c.y - 38;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+        ctx.strokeStyle = hearts >= 3 ? 'rgba(244, 114, 182, 0.85)' : 'rgba(255, 255, 255, 0.24)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(px, py, pw, ph, 8);
+        else ctx.rect(px, py, pw, ph);
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = hearts >= 3 ? '#fbcfe8' : '#fde047';
+        ctx.fillText(fullLabel, c.x, py + 12);
+        ctx.restore();
       }
     }
 
@@ -1100,11 +1147,24 @@ window.YasamDunya = window.YasamDunya || {};
         const rx = b.x + ox, ry = b.y + oy;
         const isOwnedCafe = !!(game && game.ownsCafe && b.id === 'cafe');
 
-        // Soft drop shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.26)'; ctx.fillRect(b.x + 12, b.y + 14, b.w, b.h);
+        // Layered soft architectural drop shadow
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.14)'; ctx.fillRect(b.x + 16, b.y + 18, b.w, b.h);
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)'; ctx.fillRect(b.x + 9, b.y + 11, b.w, b.h);
         // Base walls
-        ctx.fillStyle = b.color; ctx.strokeStyle = '#111'; ctx.lineWidth = 3;
+        ctx.fillStyle = b.color; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.8;
         ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+        // Front facade glowing windows (warm amber at night, sky glass by day)
+        const winY = b.y + b.h - 14;
+        const winCol = nightAlpha > 0.14 ? 'rgba(254, 240, 138, 0.92)' : 'rgba(186, 230, 253, 0.72)';
+        const winCount = Math.max(2, Math.floor((b.w - 72) / 34));
+        ctx.fillStyle = winCol;
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.65)'; ctx.lineWidth = 1.4;
+        for (let i = 0; i < winCount; i++) {
+          const wx = b.x + 16 + i * ((b.w - 46) / Math.max(1, winCount - 1));
+          if (Math.abs(wx + 7 - (b.x + b.w / 2)) < 26) continue;
+          ctx.fillRect(wx, winY, 14, 9); ctx.strokeRect(wx, winY, 14, 9);
+        }
 
         // Warm glowing doorway mat
         ctx.fillStyle = nightAlpha > 0.15 ? '#fde047' : '#78350f';
@@ -1115,11 +1175,20 @@ window.YasamDunya = window.YasamDunya || {};
         roofG.addColorStop(0, isOwnedCafe ? '#fde047' : b.roof);
         roofG.addColorStop(1, isOwnedCafe ? '#d97706' : b.color);
         ctx.fillStyle = roofG;
-        ctx.fillRect(rx, ry, b.w, b.h); ctx.strokeRect(rx, ry, b.w, b.h);
+        ctx.fillRect(rx, ry, b.w, b.h);
+        ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.8;
+        ctx.strokeRect(rx, ry, b.w, b.h);
+        // Subtle top-left sunlight cornice highlight
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(rx + 2, ry + b.h - 2); ctx.lineTo(rx + 2, ry + 2); ctx.lineTo(rx + b.w - 2, ry + 2); ctx.stroke();
 
         // Pitched Roof Center Ridge + Shingle Stripes on cozy buildings
         if (b.id === 'home' || b.id === 'cabin' || b.id === 'lodge') {
-          ctx.strokeStyle = 'rgba(17,17,17,0.35)'; ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)'; ctx.lineWidth = 1.5;
+          for (let sy = ry + 18; sy < ry + b.h - 10; sy += 16) {
+            ctx.beginPath(); ctx.moveTo(rx + 6, sy); ctx.lineTo(rx + b.w - 6, sy); ctx.stroke();
+          }
+          ctx.strokeStyle = 'rgba(17,17,17,0.38)'; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.moveTo(rx + 12, ry + b.h / 2); ctx.lineTo(rx + b.w - 12, ry + b.h / 2); ctx.stroke();
           // Brick Chimney + Animated Puffing Smoke!
           const chX = rx + b.w - 38, chY = ry + 18;
@@ -1132,6 +1201,8 @@ window.YasamDunya = window.YasamDunya || {};
           }
         } else if (b.id === 'office') {
           // Glass Skylight & Helipad H!
+          ctx.fillStyle = 'rgba(186, 230, 253, 0.22)'; ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1.5;
+          ctx.fillRect(rx + 18, ry + 18, 72, 34); ctx.strokeRect(rx + 18, ry + 18, 72, 34);
           ctx.strokeStyle = '#fde047'; ctx.lineWidth = 3;
           ctx.beginPath(); ctx.arc(rx + b.w - 46, ry + 42, 24, 0, Math.PI * 2); ctx.stroke();
           ctx.fillStyle = '#fde047'; ctx.font = '900 18px Impact, sans-serif'; ctx.textAlign = 'center';
@@ -1151,11 +1222,17 @@ window.YasamDunya = window.YasamDunya || {};
           }
         }
 
-        // Bold Readable Signboard
+        // Bold Rounded Pill Signboard with crisp accent border
         const signText = isOwnedCafe ? `⭐ ${(game.playerName || 'SENİN').toUpperCase()} KAFE` : b.label;
-        ctx.font = '900 15px Impact, "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = isOwnedCafe ? 'rgba(120,53,15,0.92)' : 'rgba(15,23,42,0.75)';
-        ctx.fillRect(rx + 18, ry + b.h / 2 - 14, b.w - 36, 28);
+        ctx.font = '900 14.5px "Trebuchet MS", "Arial Black", sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const sx = rx + 16, sy = ry + b.h / 2 - 15, sw = b.w - 32, sh = 30;
+        ctx.fillStyle = isOwnedCafe ? 'rgba(120, 53, 15, 0.94)' : 'rgba(15, 23, 42, 0.84)';
+        ctx.strokeStyle = isOwnedCafe ? 'rgba(253, 224, 71, 0.85)' : 'rgba(255, 255, 255, 0.22)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(sx, sy, sw, sh, 8);
+        else ctx.rect(sx, sy, sw, sh);
+        ctx.fill(); ctx.stroke();
         ctx.fillStyle = '#fef08a';
         ctx.fillText(signText, rx + b.w / 2, ry + b.h / 2);
         ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
@@ -1225,7 +1302,8 @@ window.YasamDunya = window.YasamDunya || {};
       for (const tr of world.trees) {
         if (tr.x < viewBox.x1 || tr.x > viewBox.x2 || tr.y < viewBox.y1 || tr.y > viewBox.y2) continue;
         const sway = Math.sin(now * 1.8 + tr.x * 0.02) * 2.5;
-        ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.beginPath(); ctx.arc(tr.x + 7, tr.y + 9, tr.r * 1.05, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.20)';
+        ctx.beginPath(); ctx.ellipse(tr.x + 8, tr.y + 10, tr.r * 1.08, tr.r * 0.88, 0, 0, Math.PI * 2); ctx.fill();
 
         if (tr.kind === 'palm') {
           ctx.strokeStyle = '#14532d'; ctx.lineWidth = 2; ctx.fillStyle = '#16a34a';
@@ -1242,13 +1320,19 @@ window.YasamDunya = window.YasamDunya || {};
           else if (season.id === 'winter') { dark = '#475569'; mid = '#94a3b8'; hi = '#f8fafc'; }
           else if (tr.kind === 'pine') { dark = '#052e16'; mid = '#14532d'; hi = '#22c55e'; }
 
-          // 3-Tier Lush Illustrated Foliage Puffs!
-          ctx.fillStyle = dark; ctx.strokeStyle = '#111'; ctx.lineWidth = 2.4;
-          ctx.beginPath(); ctx.arc(tr.x + sway, tr.y, tr.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          const tx = tr.x + sway, ty = tr.y, r = tr.r;
+          // Multi-lobe illustrated canopy silhouette
+          ctx.fillStyle = dark; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2.2;
+          ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.beginPath(); ctx.arc(tx - r * 0.42, ty + r * 0.22, r * 0.62, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(tx + r * 0.44, ty + r * 0.18, r * 0.58, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = mid;
-          ctx.beginPath(); ctx.arc(tr.x - tr.r * 0.16 + sway, tr.y - tr.r * 0.16, tr.r * 0.78, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(tx - r * 0.14, ty - r * 0.14, r * 0.76, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(tx + r * 0.28, ty - r * 0.08, r * 0.52, 0, Math.PI * 2); ctx.fill();
           ctx.fillStyle = hi;
-          ctx.beginPath(); ctx.arc(tr.x - tr.r * 0.30 + sway, tr.y - tr.r * 0.30, tr.r * 0.44, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(tx - r * 0.28, ty - r * 0.28, r * 0.42, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+          ctx.beginPath(); ctx.arc(tx - r * 0.36, ty - r * 0.38, r * 0.18, 0, Math.PI * 2); ctx.fill();
         }
       }
     }
@@ -1291,9 +1375,14 @@ window.YasamDunya = window.YasamDunya || {};
 
     drawSkyLighting(ctx, vw, vh, timeMinutes, weatherId) {
       const hr = (timeMinutes / 60) % 24;
-      if (hr >= 17 && hr < 19.5) {
-        const a = Math.sin(((hr - 17) / 2.5) * Math.PI) * 0.22;
-        ctx.fillStyle = `rgba(249, 115, 22, ${a})`; ctx.fillRect(0, 0, vw, vh);
+      // Warm morning / golden-hour directional sunlight wash
+      if ((hr >= 6 && hr < 9.5) || (hr >= 16.5 && hr < 19.5)) {
+        const isEve = hr >= 16.5;
+        const t = isEve ? Math.sin(((hr - 16.5) / 3.0) * Math.PI) : Math.sin(((hr - 6) / 3.5) * Math.PI);
+        const sunG = ctx.createRadialGradient(isEve ? vw * 0.85 : vw * 0.15, vh * 0.12, 20, vw * 0.5, vh * 0.5, Math.max(vw, vh) * 0.9);
+        sunG.addColorStop(0, `rgba(253, 186, 116, ${t * (isEve ? 0.26 : 0.16)})`);
+        sunG.addColorStop(1, 'rgba(249, 115, 22, 0)');
+        ctx.fillStyle = sunG; ctx.fillRect(0, 0, vw, vh);
       }
       const nightA = this.getNightAlpha(timeMinutes);
       if (nightA > 0) {
@@ -1304,6 +1393,11 @@ window.YasamDunya = window.YasamDunya || {};
       } else if (weatherId === 'storm') {
         ctx.fillStyle = 'rgba(15, 23, 42, 0.28)'; ctx.fillRect(0, 0, vw, vh);
       }
+      // Subtle cinematic radial vignette for depth
+      const vig = ctx.createRadialGradient(vw / 2, vh / 2, Math.min(vw, vh) * 0.36, vw / 2, vh / 2, Math.max(vw, vh) * 0.78);
+      vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+      vig.addColorStop(1, `rgba(2, 6, 23, ${0.18 + nightA * 0.25})`);
+      ctx.fillStyle = vig; ctx.fillRect(0, 0, vw, vh);
     }
 
     drawWeatherParticles(ctx, game, season, weatherId, nightAlpha) {
@@ -1351,13 +1445,32 @@ window.YasamDunya = window.YasamDunya || {};
         for (const ln of lines) tw = Math.max(tw, ctx.measureText(ln).width);
         const lh = 15;
         const bw = tw + 18, bh = 9 + lines.length * lh;
-        const bx = s.x - bw / 2, by = s.y - 24 - bh;
-        ctx.fillStyle = '#fff'; ctx.strokeStyle = '#111'; ctx.lineWidth = 2.2;
+        const bx = s.x - bw / 2, by = s.y - 30 - bh;
+        // Soft shadow
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
         ctx.beginPath();
-        if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 8);
+        if (ctx.roundRect) ctx.roundRect(bx + 2, by + 3, bw, bh, 9);
+        else ctx.rect(bx + 2, by + 3, bw, bh);
+        ctx.fill();
+        // Bubble body
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.97)'; ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 2;
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, by, bw, bh, 9);
         else ctx.rect(bx, by, bw, bh);
         ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#111'; ctx.textAlign = 'center';
+        // Little pointer tail
+        ctx.beginPath();
+        ctx.moveTo(s.x - 5, by + bh - 1);
+        ctx.lineTo(s.x, by + bh + 6);
+        ctx.lineTo(s.x + 5, by + bh - 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(s.x - 5, by + bh);
+        ctx.lineTo(s.x, by + bh + 6);
+        ctx.lineTo(s.x + 5, by + bh);
+        ctx.stroke();
+        ctx.fillStyle = '#0f172a'; ctx.textAlign = 'center';
         lines.forEach((ln, i) => ctx.fillText(ln, s.x, by + 16 + i * lh));
         ctx.textAlign = 'left';
       }
@@ -2171,8 +2284,17 @@ window.YasamDunya = window.YasamDunya || {};
         mctx.fillStyle = '#06b6d4'; mctx.fillRect(game.parkedCar.x * sx - 3, game.parkedCar.y * sy - 3, 6, 6);
       }
 
-      mctx.fillStyle = '#ef4444'; mctx.strokeStyle = '#fff'; mctx.lineWidth = 1.8;
-      mctx.beginPath(); mctx.arc(game.player.x * sx, game.player.y * sy, 4.5, 0, Math.PI * 2); mctx.fill(); mctx.stroke();
+      // Crisp directional player arrow on minimap
+      const px = game.player.x * sx, py = game.player.y * sy;
+      mctx.save();
+      mctx.translate(px, py);
+      mctx.rotate(game.player.angle || 0);
+      mctx.fillStyle = '#ef4444'; mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 1.6;
+      mctx.beginPath();
+      mctx.moveTo(6.5, 0); mctx.lineTo(-4.5, -4.5); mctx.lineTo(-2.5, 0); mctx.lineTo(-4.5, 4.5);
+      mctx.closePath();
+      mctx.fill(); mctx.stroke();
+      mctx.restore();
     }
   }
 

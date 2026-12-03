@@ -3487,7 +3487,26 @@ window.YasamDunya = window.YasamDunya || {};
         const sprinting = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight']) && !p.swimming && this.energy > 8;
         const maxSpd = p.swimming ? 185 : (p.onBike ? 430 : (sprinting ? 335 : 255));
         if (len === 0) { p.vx = 0; p.vy = 0; }
-        else { p.vx = ix * maxSpd; p.vy = iy * maxSpd; p.angle = Math.atan2(iy, ix); p.walkCycle += dt * (maxSpd * 0.055); }
+        else {
+          p.vx = ix * maxSpd; p.vy = iy * maxSpd; p.angle = Math.atan2(iy, ix);
+          p.walkCycle += dt * (maxSpd * 0.055);
+          this.stepDustTimer = (this.stepDustTimer || 0) - dt;
+          if (!p.swimming && this.stepDustTimer <= 0 && this.particles.length < 110) {
+            this.stepDustTimer = p.onBike ? 0.08 : (sprinting ? 0.11 : 0.19);
+            const bm = this.world.getBiome(p.x, p.y);
+            const dustCol = bm === 'beach' ? 'rgba(253, 230, 138, 0.75)'
+              : bm === 'mountain' ? 'rgba(241, 245, 249, 0.8)'
+              : bm === 'city' ? 'rgba(203, 213, 225, 0.55)'
+              : 'rgba(134, 239, 172, 0.55)';
+            this.particles.push({
+              x: p.x - ix * 8 + (Math.random() - 0.5) * 6,
+              y: p.y - iy * 8 + 6 + (Math.random() - 0.5) * 4,
+              vx: -ix * 14 + (Math.random() - 0.5) * 14,
+              vy: -iy * 14 + (Math.random() - 0.5) * 14,
+              color: dustCol, size: p.onBike ? 3.2 : 2.6, life: 0.34, maxLife: 0.34
+            });
+          }
+        }
         p.x += p.vx * dt; p.y += p.vy * dt;
         this.world.resolveCollisions(p, false);
 
