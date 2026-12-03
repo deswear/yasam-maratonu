@@ -791,3 +791,52 @@ canvas#gameCanvas { display: block; width: 100vw; height: 100vh; }
   .minimap-box { width: 132px; height: 102px; margin-bottom: 52px; }
   #touchControls { justify-content: flex-end; bottom: 14px; right: 12px; left: auto; }
 }
+
+/* ───────── v11.8 Dedicated Desktop vs. Mobile UI ───────── */
+.mobile-bar, .mobile-drawer { display: none; }
+
+@media (max-width: 760px) {
+  /* Hide desktop-only top hotkey bar on phones; bottom thumb bar replaces it! */
+  .hotkey-bar { display: none !important; }
+  .hud-top { justify-content: space-between; gap: 4px; }
+  .compact-stats { flex: 1 1 auto; justify-content: space-between; }
+  .center-pill { width: 100%; justify-content: center; padding: 3px 8px; font-size: 10.5px; }
+  .interact-prompt { margin-bottom: 66px; font-size: 13px; padding: 6px 14px 6px 8px; }
+  .fishing-bar-wrap { margin-bottom: 72px; }
+  .minimap-box { margin-bottom: 62px; }
+
+  .mobile-bar {
+    display: flex; align-items: center; justify-content: space-around; gap: 4px;
+    position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 22;
+    padding: 5px 6px; border-radius: 16px;
+    pointer-events: auto;
+  }
+  .mob-nav-btn {
+    flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: 1px;
+    padding: 5px 2px; border-radius: 11px; border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.05); color: #f8fafc;
+    font-size: 17px; cursor: pointer;
+  }
+  .mob-nav-btn span { font-size: 9.5px; font-weight: 800; color: #cbd5e1; }
+  .mob-nav-btn.gold { background: linear-gradient(180deg, #fde047, #f59e0b); color: #0f172a; }
+  .mob-nav-btn.gold span { color: #451a03; font-weight: 900; }
+  .mob-nav-btn.chapter-ready { border-color: #fde047; box-shadow: 0 0 10px rgba(253, 224, 71, 0.4); }
+  .mob-nav-btn:active { transform: scale(0.95); }
+
+  .mobile-drawer {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    position: fixed; left: 10px; right: 10px; bottom: 68px; z-index: 24;
+    padding: 10px; border-radius: 16px;
+    pointer-events: auto;
+    animation: modalIn 0.14s ease;
+  }
+  .mob-tool {
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 8px 4px; border-radius: 11px;
+    background: rgba(255, 255, 255, 0.06); border: 1.5px solid rgba(255, 255, 255, 0.14);
+    color: #f8fafc; font-size: 18px; cursor: pointer;
+  }
+  .mob-tool span { font-size: 9.5px; font-weight: 800; color: #cbd5e1; }
+  .mob-tool.locked { opacity: 0.45; filter: grayscale(0.7); }
+  .mob-tool.active { border-color: #38bdf8; background: rgba(14, 116, 144, 0.42); }
+}

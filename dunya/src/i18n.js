@@ -182,6 +182,9 @@ window.YasamDunya = window.YasamDunya || {};
 
     // Home decor, recipes, diplomas, quiz, photo spots
     '📜 MACERA PANOSU & BAŞARIMLAR': '📜 ADVENTURE BOARD & TROPHIES',
+    'Bölüm': 'Story', 'Çanta': 'Bag', 'Görev': 'Quests', 'Market': 'Shop', 'Araçlar': 'Tools',
+    'Araba': 'Car', 'Bisiklet': 'Bike', 'Tekne': 'Boat', 'Foto': 'Photo', 'Sev': 'Pet',
+    'Harita': 'Map', 'Müzik': 'Music', 'Hava': 'Weather', 'Mevsim': 'Season', 'Yardım': 'Help',
     'Hayat Bölümleri [L]': 'Life Chapters [L]',
     'Seviye & XP': 'Level & XP',
     'Otonom Yaşam Swarm / Oto-Pilot [O]': 'Autonomous Life Swarm / Auto-Pilot [O]',

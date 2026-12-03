@@ -13,7 +13,7 @@
   <meta property="og:title" content="Life Marathon: Open World — 60 FPS Cozy Browser Life Sim" />
   <meta property="og:description" content="Explore 6 biomes, pet & feed street animals, drive an EV car with honking traffic, sail to Treasure Island, cook gourmet meals, decorate your walkable home & enjoy 8 procedural Web Audio soundtracks!" />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="https://deswear.github.io/yasam-maratonu/dunya/og-cover.jpg?v=11.7" />
+  <meta property="og:image" content="https://deswear.github.io/yasam-maratonu/dunya/og-cover.jpg?v=11.8" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -21,12 +21,12 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Life Marathon: Open World — 60 FPS Cozy Browser Life Sim" />
   <meta name="twitter:description" content="Play free in your browser — 6 biomes, honking traffic, street pets, walkable home, procedural Web Audio radio & optional Auto-Pilot AI!" />
-  <meta name="twitter:image" content="https://deswear.github.io/yasam-maratonu/dunya/og-cover.jpg?v=11.7" />
+  <meta name="twitter:image" content="https://deswear.github.io/yasam-maratonu/dunya/og-cover.jpg?v=11.8" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" href="dunya/icon.png?v=11.7" />
-  <link rel="apple-touch-icon" href="dunya/icon.png?v=11.7" />
+  <link rel="icon" type="image/png" href="dunya/icon.png?v=11.8" />
+  <link rel="apple-touch-icon" href="dunya/icon.png?v=11.8" />
   <title>Life Marathon: Open World — 60 FPS Browser Life Sim (EN / TR)</title>
-  <link rel="stylesheet" href="dunya/styles.css?v=11.7" />
+  <link rel="stylesheet" href="dunya/styles.css?v=11.8" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -458,17 +458,36 @@
   </div>
 
   <!-- MOBILE TOUCH CONTROLS -->
-  <div id="touchControls">
-    <button id="btnTouchCar" data-key="KeyV" class="touch-btn touch-car-pill hidden" title="Araba">🚗</button>
+  <!-- DEDICATED MOBILE UI (<= 760px ONLY): Thumb-friendly Bottom Bar + Collapsible Tools Tray -->
+  <div id="mobileDrawer" class="glass-panel mobile-drawer hidden">
+    <button class="mob-tool" data-mob="car">🚗<span>Araba</span></button>
+    <button class="mob-tool" data-mob="bike">🚲<span>Bisiklet</span></button>
+    <button class="mob-tool" data-mob="boat">🚤<span>Tekne</span></button>
+    <button class="mob-tool" data-mob="camera">📸<span>Foto</span></button>
+    <button class="mob-tool" data-mob="pet">🐾<span>Sev</span></button>
+    <button class="mob-tool" data-mob="swarm">🤖<span>Swarm</span></button>
+    <button class="mob-tool" data-mob="map">🗺️<span>Harita</span></button>
+    <button class="mob-tool" data-mob="music">🎵<span>Müzik</span></button>
+    <button class="mob-tool" data-mob="weather">🌦️<span>Hava</span></button>
+    <button class="mob-tool" data-mob="season">⏳<span>Mevsim</span></button>
+    <button class="mob-tool" data-mob="lang">🌐<span id="mobLangTxt">TR/EN</span></button>
+    <button class="mob-tool" data-mob="help">❓<span>Yardım</span></button>
   </div>
+  <nav id="mobileBar" class="glass-panel mobile-bar hidden" aria-label="Mobil Menü">
+    <button class="mob-nav-btn" data-mob="chapter" id="mobBtnChapter">📍<span>Bölüm</span></button>
+    <button class="mob-nav-btn" data-mob="bag">🎒<span>Çanta</span></button>
+    <button class="mob-nav-btn" data-mob="quests">📜<span>Görev</span></button>
+    <button class="mob-nav-btn gold" data-mob="shop">🛍️<span>Market</span></button>
+    <button class="mob-nav-btn" data-mob="drawer" id="mobBtnDrawer">🧰<span>Araçlar</span></button>
+  </nav>
 
-  <script defer src="dunya/src/security.js?v=11.7"></script>
-  <script defer src="dunya/src/config.js?v=11.7"></script>
-  <script defer src="dunya/src/i18n.js?v=11.7"></script>
-  <script defer src="dunya/src/chapters.js?v=11.7"></script>
-  <script defer src="dunya/src/audio.js?v=11.7"></script>
-  <script defer src="dunya/src/world.js?v=11.7"></script>
-  <script defer src="dunya/src/renderer.js?v=11.7"></script>
-  <script defer src="dunya/src/game.js?v=11.7"></script>
+  <script defer src="dunya/src/security.js?v=11.8"></script>
+  <script defer src="dunya/src/config.js?v=11.8"></script>
+  <script defer src="dunya/src/i18n.js?v=11.8"></script>
+  <script defer src="dunya/src/chapters.js?v=11.8"></script>
+  <script defer src="dunya/src/audio.js?v=11.8"></script>
+  <script defer src="dunya/src/world.js?v=11.8"></script>
+  <script defer src="dunya/src/renderer.js?v=11.8"></script>
+  <script defer src="dunya/src/game.js?v=11.8"></script>
 </body>
 </html>

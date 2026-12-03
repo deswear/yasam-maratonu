@@ -223,6 +223,11 @@ window.YasamDunya = window.YasamDunya || {};
       }
       this.renderTitleScreen();
       if (this.chapters) { this.chapters.applyTheme(); this.chapters.updateChip(); }
+      if (this._hud) { this._hud.prev = Object.create(null); this._hudTick = 0; }
+      const toastEl = document.getElementById('eventToast');
+      if (toastEl && !toastEl.classList.contains('hidden') && this.lastToastRaw) {
+        toastEl.textContent = YD.tr ? YD.tr(this.lastToastRaw) : this.lastToastRaw;
+      }
       if (this.started) {
         if (this.chapterOpen) this.chapters.renderModal();
         if (this.shopOpen) this.renderShop();
@@ -296,6 +301,7 @@ window.YasamDunya = window.YasamDunya || {};
       this.started = true;
       document.getElementById('titleModal').classList.add('hidden');
       document.getElementById('hud').classList.remove('hidden');
+      const mBar = document.getElementById('mobileBar'); if (mBar) mBar.classList.remove('hidden');
       this.renderShop();
       this.renderHomeModal();
       this.renderQuests();
@@ -336,6 +342,7 @@ window.YasamDunya = window.YasamDunya || {};
       if (this.player) { this.player.vx = 0; this.player.vy = 0; this.player.carSpeed = 0; this.player.boatSpeed = 0; }
       if (this.homePlayer) { this.homePlayer.vx = 0; this.homePlayer.vy = 0; }
       if (this.touchMove) { this.touchMove.active = false; this.touchMove.hold = false; }
+      const md = document.getElementById('mobileDrawer'); if (md) md.classList.add('hidden');
     }
 
     hasOpenModal() {
@@ -553,6 +560,7 @@ window.YasamDunya = window.YasamDunya || {};
         ev.preventDefault();
         this.audio.unlock();
         if (this.autoPilot.active) this.toggleAutoPilot(false);
+        const md = document.getElementById('mobileDrawer'); if (md) md.classList.add('hidden');
         this.touchMove.hold = true;
         setTouchTarget(ev.touches[0]);
       }, { passive: false });
@@ -610,6 +618,39 @@ window.YasamDunya = window.YasamDunya || {};
         document.getElementById('valSfxVol').textContent = `${e.target.value}%`;
       });
       document.getElementById('btnFishCatch').addEventListener('click', () => { this.audio.unlock(); this.resolveFishingAttempt(); });
+      const mobDrawer = document.getElementById('mobileDrawer');
+      const runMobAction = (act) => {
+        this.audio.unlock();
+        if (act === 'drawer') {
+          if (mobDrawer) mobDrawer.classList.toggle('hidden');
+          return;
+        }
+        if (mobDrawer) mobDrawer.classList.add('hidden');
+        if (act === 'chapter') { if (!miniBusy()) this.toggleChapter(!this.chapterOpen); }
+        else if (act === 'bag') { if (!miniBusy()) this.toggleBag(!this.bagOpen); }
+        else if (act === 'quests') { if (!miniBusy()) this.toggleQuests(!this.questOpen); }
+        else if (act === 'shop') { if (!miniBusy()) this.toggleShop(!this.shopOpen); }
+        else if (act === 'car') { if (!worldOnly()) this.toggleCar(); }
+        else if (act === 'bike') { if (!worldOnly()) this.toggleBike(); }
+        else if (act === 'boat') { if (!worldOnly()) this.toggleBoat(); }
+        else if (act === 'camera') { if (!miniBusy()) this.snapPhoto(); }
+        else if (act === 'pet') { if (this.canAct('any')) this.petCompanion(); }
+        else if (act === 'swarm') { this.toggleAutoPilot(); }
+        else if (act === 'map') { this.toggleMap(); }
+        else if (act === 'music') { if (!miniBusy()) this.toggleMusicModal(!this.musicOpen); }
+        else if (act === 'weather') { if (!worldOnly()) this.cycleWeather(); }
+        else if (act === 'season') { if (!worldOnly()) this.useHourglass(); }
+        else if (act === 'help') { if (!miniBusy()) this.toggleHelp(!this.helpOpen); }
+        else if (act === 'lang') {
+          const nextLang = (YD.I18N && YD.I18N.getLang() === 'en') ? 'tr' : 'en';
+          this.switchLanguage(nextLang);
+          this.showToast(nextLang === 'en' ? '🌐 Language switched to English!' : '🌐 Oyun dili Türkçe oldu!');
+        }
+      };
+      document.querySelectorAll('[data-mob]').forEach((btn) => {
+        btn.addEventListener('click', () => runMobAction(btn.dataset.mob));
+      });
+
       document.getElementById('interactPrompt')?.addEventListener('click', () => {
         if (!this.canAct('any')) return;
         this.audio.unlock();
@@ -651,6 +692,7 @@ window.YasamDunya = window.YasamDunya || {};
     showToast(text) {
       const el = document.getElementById('eventToast');
       if (!el) return;
+      this.lastToastRaw = text;
       el.textContent = YD.tr ? YD.tr(text) : text;
       el.classList.remove('hidden');
       clearTimeout(this.toastTimeout);
@@ -3875,8 +3917,9 @@ window.YasamDunya = window.YasamDunya || {};
             P.prompt = rawTxt;
             const m = rawTxt.match(/^\[([^\]]+)\]\s*(.*)$/);
             if (m) {
+              const keyLbl = window.innerWidth <= 760 ? '👆' : m[1];
               H.prompt.replaceChildren(
-                makeEl('kbd', { className: 'rpg-keycap' }, m[1]),
+                makeEl('kbd', { className: 'rpg-keycap' }, keyLbl),
                 makeEl('span', { className: 'rpg-prompt-label' }, m[2])
               );
             } else {
@@ -3957,8 +4000,19 @@ window.YasamDunya = window.YasamDunya || {};
         if (el && P[k] !== st) { P[k] = st; el.classList.toggle('locked', !owned); el.classList.toggle('active', !!active); }
       };
       syncDock(H.car, 'dCar', this.inventory.has('car'), this.player.inCar);
-      const tCar = document.getElementById('btnTouchCar');
-      if (tCar) tCar.classList.toggle('hidden', !this.inventory.has('car') || this.scene !== 'world');
+      const syncMob = (act, owned, active) => {
+        const el = document.querySelector(`[data-mob="${act}"]`);
+        if (!el) return;
+        el.classList.toggle('locked', !owned);
+        el.classList.toggle('active', !!active);
+      };
+      syncMob('car', this.inventory.has('car'), this.player.inCar);
+      syncMob('bike', this.inventory.has('bike'), this.player.onBike);
+      syncMob('boat', this.inventory.has('boat'), this.player.inBoat);
+      syncMob('season', this.inventory.has('hourglass'), false);
+      syncMob('swarm', true, this.autoPilot.active);
+      const mobCh = document.getElementById('mobBtnChapter');
+      if (mobCh && this.chapters) mobCh.classList.toggle('chapter-ready', this.chapters.isComplete());
       syncDock(H.bike, 'dBike', this.inventory.has('bike'), this.player.onBike);
       syncDock(H.boat, 'dBoat', this.inventory.has('boat'), this.player.inBoat);
       syncDock(H.season, 'dSea', this.inventory.has('hourglass'), false);
