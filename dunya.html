@@ -13,7 +13,7 @@
   <meta property="og:title" content="Life Marathon: Open World — 60 FPS Cozy Browser Life Sim" />
   <meta property="og:description" content="Explore 6 biomes, pet & feed street animals, drive an EV car with honking traffic, sail to Treasure Island, cook gourmet meals, decorate your walkable home & enjoy 8 procedural Web Audio soundtracks!" />
   <meta property="og:type" content="website" />
-  <meta property="og:image" content="https://deswear.github.io/yasam-maratonu/dunya/og-cover.jpg?v=11.6" />
+  <meta property="og:image" content="https://deswear.github.io/yasam-maratonu/dunya/og-cover.jpg?v=11.7" />
   <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -21,12 +21,12 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Life Marathon: Open World — 60 FPS Cozy Browser Life Sim" />
   <meta name="twitter:description" content="Play free in your browser — 6 biomes, honking traffic, street pets, walkable home, procedural Web Audio radio & optional Auto-Pilot AI!" />
-  <meta name="twitter:image" content="https://deswear.github.io/yasam-maratonu/dunya/og-cover.jpg?v=11.6" />
+  <meta name="twitter:image" content="https://deswear.github.io/yasam-maratonu/dunya/og-cover.jpg?v=11.7" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" href="dunya/icon.png?v=11.6" />
-  <link rel="apple-touch-icon" href="dunya/icon.png?v=11.6" />
+  <link rel="icon" type="image/png" href="dunya/icon.png?v=11.7" />
+  <link rel="apple-touch-icon" href="dunya/icon.png?v=11.7" />
   <title>Life Marathon: Open World — 60 FPS Browser Life Sim (EN / TR)</title>
-  <link rel="stylesheet" href="dunya/styles.css?v=11.6" />
+  <link rel="stylesheet" href="dunya/styles.css?v=11.7" />
 </head>
 <body>
   <canvas id="gameCanvas"></canvas>
@@ -93,16 +93,17 @@
           <span id="buffBadge" class="buff-badge hidden"></span>
         </div>
 
-        <!-- TOP-RIGHT: CLEAN HOTKEY ICON PILLS -->
-        <div class="hotkey-bar">
+        <!-- TOP-RIGHT: CLEAN HOTKEY ICON PILLS (collapses cleanly into ☰ on mobile!) -->
+        <div id="hotkeyBar" class="hotkey-bar">
           <button id="btnChapter" class="icon-pill chapter-pill" title="Hayat Bölümleri [L]">📍 <b id="chapterChip">TEKİRDAĞ 0/4</b></button>
-          <button id="btnAutoPilot" class="icon-pill" title="Otonom Yaşam Swarm / Oto-Pilot [O]">🤖 <b>[O]</b></button>
-          <button id="btnBag" class="icon-pill" title="Çanta / Envanter [C]">🎒 <b>[C]</b></button>
-          <button id="btnQuests" class="icon-pill" title="Görevler & Başarımlar [G]">📋 <b>[G]</b></button>
           <button id="btnShop" class="icon-pill gold" title="Market & Galeri [I]">🛍️ <b>[I]</b></button>
-          <button id="btnMapToggle" class="icon-pill" title="Harita Göster/Gizle [M]">🗺️ <b>[M]</b></button>
-          <button id="btnHelp" class="icon-pill" title="Kontroller [K]">⌨️ <b>[K]</b></button>
-          <button id="btnLangHud" class="icon-pill" title="Dil Değiştir (TR / EN)">🌐 <b id="langHudCode">TR</b></button>
+          <button id="btnMobileMenu" class="icon-pill mobile-menu-btn" title="Menü">☰</button>
+          <button id="btnAutoPilot" class="icon-pill mob-extra" title="Otonom Yaşam Swarm / Oto-Pilot [O]">🤖 <b>[O]</b></button>
+          <button id="btnBag" class="icon-pill mob-extra" title="Çanta / Envanter [C]">🎒 <b>[C]</b></button>
+          <button id="btnQuests" class="icon-pill mob-extra" title="Görevler & Başarımlar [G]">📋 <b>[G]</b></button>
+          <button id="btnMapToggle" class="icon-pill mob-extra" title="Harita Göster/Gizle [M]">🗺️ <b>[M]</b></button>
+          <button id="btnHelp" class="icon-pill mob-extra" title="Kontroller [K]">⌨️ <b>[K]</b></button>
+          <button id="btnLangHud" class="icon-pill mob-extra" title="Dil Değiştir (TR / EN)">🌐 <b id="langHudCode">TR</b></button>
         </div>
       </div>
 
@@ -458,23 +459,16 @@
 
   <!-- MOBILE TOUCH CONTROLS -->
   <div id="touchControls">
-    <div class="touch-pad">
-      <div></div><button data-key="KeyW" class="touch-btn">▲</button><div></div>
-      <button data-key="KeyA" class="touch-btn">◀</button><button data-key="KeyS" class="touch-btn">▼</button><button data-key="KeyD" class="touch-btn">▶</button>
-    </div>
-    <div style="display:flex; gap:8px;">
-      <button data-key="KeyV" class="touch-btn" style="padding:0 14px; background:#06b6d4; color:#111;">🚗</button>
-      <button data-key="KeyE" class="touch-btn" style="padding:0 18px; background:#facc15; color:#111;">E</button>
-    </div>
+    <button id="btnTouchCar" data-key="KeyV" class="touch-btn touch-car-pill hidden" title="Araba">🚗</button>
   </div>
 
-  <script defer src="dunya/src/security.js?v=11.6"></script>
-  <script defer src="dunya/src/config.js?v=11.6"></script>
-  <script defer src="dunya/src/i18n.js?v=11.6"></script>
-  <script defer src="dunya/src/chapters.js?v=11.6"></script>
-  <script defer src="dunya/src/audio.js?v=11.6"></script>
-  <script defer src="dunya/src/world.js?v=11.6"></script>
-  <script defer src="dunya/src/renderer.js?v=11.6"></script>
-  <script defer src="dunya/src/game.js?v=11.6"></script>
+  <script defer src="dunya/src/security.js?v=11.7"></script>
+  <script defer src="dunya/src/config.js?v=11.7"></script>
+  <script defer src="dunya/src/i18n.js?v=11.7"></script>
+  <script defer src="dunya/src/chapters.js?v=11.7"></script>
+  <script defer src="dunya/src/audio.js?v=11.7"></script>
+  <script defer src="dunya/src/world.js?v=11.7"></script>
+  <script defer src="dunya/src/renderer.js?v=11.7"></script>
+  <script defer src="dunya/src/game.js?v=11.7"></script>
 </body>
 </html>

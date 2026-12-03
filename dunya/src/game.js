@@ -60,6 +60,7 @@ window.YasamDunya = window.YasamDunya || {};
       this.started = false;
       this.scene = 'world'; // 'world' | 'home'
       this.keys = Object.create(null);
+      this.touchMove = { active: false, hold: false, x: 0, y: 0, homeX: 0, homeY: 0 };
       this.shopOpen = false;
       this.homeOpen = false;
       this.questOpen = false;
@@ -286,6 +287,12 @@ window.YasamDunya = window.YasamDunya || {};
       }
       this.syncPetFromInventory();
       this.chapters.enter();
+      if (window.innerWidth <= 760) {
+        this.guideMinimized = true;
+        this.mapVisible = false;
+        const mb = document.getElementById('minimapBox');
+        if (mb) mb.classList.add('hidden');
+      }
       this.started = true;
       document.getElementById('titleModal').classList.add('hidden');
       document.getElementById('hud').classList.remove('hidden');
@@ -328,6 +335,7 @@ window.YasamDunya = window.YasamDunya || {};
       for (const k in this.keys) this.keys[k] = false;
       if (this.player) { this.player.vx = 0; this.player.vy = 0; this.player.carSpeed = 0; this.player.boatSpeed = 0; }
       if (this.homePlayer) { this.homePlayer.vx = 0; this.homePlayer.vy = 0; }
+      if (this.touchMove) { this.touchMove.active = false; this.touchMove.hold = false; }
     }
 
     hasOpenModal() {
@@ -508,6 +516,54 @@ window.YasamDunya = window.YasamDunya || {};
       document.getElementById('btnMapToggle').addEventListener('click', () => { this.audio.unlock(); this.toggleMap(); });
       document.getElementById('btnHelp').addEventListener('click', () => { if (miniBusy()) return; this.audio.unlock(); this.toggleHelp(!this.helpOpen); });
       document.getElementById('btnCloseHelp').addEventListener('click', () => this.toggleHelp(false));
+      const mobMenuBtn = document.getElementById('btnMobileMenu');
+      const hotkeyBar = document.getElementById('hotkeyBar');
+      if (mobMenuBtn && hotkeyBar) {
+        mobMenuBtn.addEventListener('click', () => {
+          this.audio.unlock();
+          const open = hotkeyBar.classList.toggle('mobile-menu-open');
+          mobMenuBtn.textContent = open ? '✕' : '☰';
+        });
+        hotkeyBar.querySelectorAll('.mob-extra').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            hotkeyBar.classList.remove('mobile-menu-open');
+            mobMenuBtn.textContent = '☰';
+          });
+        });
+      }
+
+      // Mobile Finger-Follow / Tap-to-Walk directly on canvas (replaces clunky D-pad!)
+      const setTouchTarget = (touch) => {
+        const rect = this.canvas.getBoundingClientRect();
+        const sx = touch.clientX - rect.left;
+        const sy = touch.clientY - rect.top;
+        if (this.scene === 'home') {
+          const room = YD.HOME_ROOM;
+          const sc = Math.max(0.2, Math.min((this.viewW - 60) / room.w, (this.viewH - 140) / room.h, 1.35));
+          this.touchMove.homeX = Math.max(30, Math.min(room.w - 30, (sx - this.viewW / 2) / sc + room.w / 2));
+          this.touchMove.homeY = Math.max(70, Math.min(room.h - 24, (sy - (this.viewH / 2 + 12)) / sc + room.h / 2));
+        } else {
+          this.touchMove.x = Math.max(40, Math.min(YD.WORLD_W - 40, this.cam.x + (sx - this.viewW / 2) / this.cam.zoom));
+          this.touchMove.y = Math.max(40, Math.min(YD.WORLD_H - 60, this.cam.y + (sy - this.viewH / 2) / this.cam.zoom));
+        }
+        this.touchMove.active = true;
+      };
+      this.canvas.addEventListener('touchstart', (ev) => {
+        if (!this.canAct('any') || !ev.touches || !ev.touches.length) return;
+        ev.preventDefault();
+        this.audio.unlock();
+        if (this.autoPilot.active) this.toggleAutoPilot(false);
+        this.touchMove.hold = true;
+        setTouchTarget(ev.touches[0]);
+      }, { passive: false });
+      this.canvas.addEventListener('touchmove', (ev) => {
+        if (!this.touchMove.hold || !this.canAct('any') || !ev.touches || !ev.touches.length) return;
+        ev.preventDefault();
+        setTouchTarget(ev.touches[0]);
+      }, { passive: false });
+      const endTouch = () => { this.touchMove.hold = false; };
+      this.canvas.addEventListener('touchend', endTouch, { passive: true });
+      this.canvas.addEventListener('touchcancel', endTouch, { passive: true });
       document.getElementById('btnChapter').addEventListener('click', () => { if (miniBusy()) return; this.audio.unlock(); this.toggleChapter(!this.chapterOpen); });
       document.getElementById('btnCloseChapter').addEventListener('click', () => this.toggleChapter(false));
       document.getElementById('btnChapterNext').addEventListener('click', () => {
@@ -2106,7 +2162,15 @@ window.YasamDunya = window.YasamDunya || {};
         if (this.keys['KeyS'] || this.keys['ArrowDown']) iy += 1;
         if (this.keys['KeyA'] || this.keys['ArrowLeft']) ix -= 1;
         if (this.keys['KeyD'] || this.keys['ArrowRight']) ix += 1;
-        const len = Math.hypot(ix, iy);
+        let len = Math.hypot(ix, iy);
+        if (len > 0) {
+          this.touchMove.active = false;
+        } else if (this.touchMove.active) {
+          const dx = this.touchMove.homeX - hp.x, dy = this.touchMove.homeY - hp.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 16 && !this.touchMove.hold) { this.touchMove.active = false; }
+          else if (d >= 10) { ix = dx; iy = dy; len = d; }
+        }
         if (len === 0) {
           hp.vx = 0; hp.vy = 0;
         } else {
@@ -3511,8 +3575,17 @@ window.YasamDunya = window.YasamDunya || {};
       if (swarmHandledMove) {
         // Movement & collision already updated by Autonomous Life Swarm!
       } else if (p.inBoat) {
-        const accelInput = (this.keys['KeyW'] || this.keys['ArrowUp'] ? 1 : 0) - (this.keys['KeyS'] || this.keys['ArrowDown'] ? 1 : 0);
-        const steerInput = (this.keys['KeyD'] || this.keys['ArrowRight'] ? 1 : 0) - (this.keys['KeyA'] || this.keys['ArrowLeft'] ? 1 : 0);
+        let accelInput = (this.keys['KeyW'] || this.keys['ArrowUp'] ? 1 : 0) - (this.keys['KeyS'] || this.keys['ArrowDown'] ? 1 : 0);
+        let steerInput = (this.keys['KeyD'] || this.keys['ArrowRight'] ? 1 : 0) - (this.keys['KeyA'] || this.keys['ArrowLeft'] ? 1 : 0);
+        if (accelInput === 0 && steerInput === 0 && this.touchMove.active) {
+          const dx = this.touchMove.x - p.x, dy = this.touchMove.y - p.y, d = Math.hypot(dx, dy);
+          if (d < 30 && !this.touchMove.hold) this.touchMove.active = false;
+          else if (d >= 24) {
+            const diff = Math.atan2(Math.sin(Math.atan2(dy, dx) - p.angle), Math.cos(Math.atan2(dy, dx) - p.angle));
+            steerInput = Math.max(-1, Math.min(1, diff * 2.2));
+            accelInput = 1;
+          }
+        }
         if (accelInput !== 0) {
           p.boatSpeed += accelInput * 620 * dt;
           p.boatSpeed = Math.max(-160, Math.min(430, p.boatSpeed));
@@ -3535,8 +3608,17 @@ window.YasamDunya = window.YasamDunya || {};
         this.happiness = Math.min(100, this.happiness + dt * 2.5);
         if (!this.questDone.has('q_swim')) this.advanceQuest('q_swim', 1);
       } else if (p.inCar) {
-        const accelInput = (this.keys['KeyW'] || this.keys['ArrowUp'] ? 1 : 0) - (this.keys['KeyS'] || this.keys['ArrowDown'] ? 1 : 0);
-        const steerInput = (this.keys['KeyD'] || this.keys['ArrowRight'] ? 1 : 0) - (this.keys['KeyA'] || this.keys['ArrowLeft'] ? 1 : 0);
+        let accelInput = (this.keys['KeyW'] || this.keys['ArrowUp'] ? 1 : 0) - (this.keys['KeyS'] || this.keys['ArrowDown'] ? 1 : 0);
+        let steerInput = (this.keys['KeyD'] || this.keys['ArrowRight'] ? 1 : 0) - (this.keys['KeyA'] || this.keys['ArrowLeft'] ? 1 : 0);
+        if (accelInput === 0 && steerInput === 0 && this.touchMove.active) {
+          const dx = this.touchMove.x - p.x, dy = this.touchMove.y - p.y, d = Math.hypot(dx, dy);
+          if (d < 32 && !this.touchMove.hold) this.touchMove.active = false;
+          else if (d >= 24) {
+            const diff = Math.atan2(Math.sin(Math.atan2(dy, dx) - p.angle), Math.cos(Math.atan2(dy, dx) - p.angle));
+            steerInput = Math.max(-1, Math.min(1, diff * 2.4));
+            accelInput = 1;
+          }
+        }
         const maxCarSpd = this.carBattery > 0 ? 540 : 185;
         if (accelInput !== 0) {
           p.carSpeed += accelInput * 760 * dt;
@@ -3570,8 +3652,16 @@ window.YasamDunya = window.YasamDunya || {};
         if (this.keys['KeyS'] || this.keys['ArrowDown']) iy += 1;
         if (this.keys['KeyA'] || this.keys['ArrowLeft']) ix -= 1;
         if (this.keys['KeyD'] || this.keys['ArrowRight']) ix += 1;
-        const len = Math.hypot(ix, iy);
-        if (len > 0) { ix /= len; iy /= len; }
+        let len = Math.hypot(ix, iy);
+        if (len > 0) {
+          this.touchMove.active = false;
+          ix /= len; iy /= len;
+        } else if (this.touchMove.active) {
+          const dx = this.touchMove.x - p.x, dy = this.touchMove.y - p.y;
+          const d = Math.hypot(dx, dy);
+          if (d < 18 && !this.touchMove.hold) { this.touchMove.active = false; }
+          else if (d >= 12) { ix = dx / d; iy = dy / d; len = 1; }
+        }
 
         const inWater = this.world.isInWater(p.x, p.y);
         if (inWater && !p.swimming) {
@@ -3867,6 +3957,8 @@ window.YasamDunya = window.YasamDunya || {};
         if (el && P[k] !== st) { P[k] = st; el.classList.toggle('locked', !owned); el.classList.toggle('active', !!active); }
       };
       syncDock(H.car, 'dCar', this.inventory.has('car'), this.player.inCar);
+      const tCar = document.getElementById('btnTouchCar');
+      if (tCar) tCar.classList.toggle('hidden', !this.inventory.has('car') || this.scene !== 'world');
       syncDock(H.bike, 'dBike', this.inventory.has('bike'), this.player.onBike);
       syncDock(H.boat, 'dBoat', this.inventory.has('boat'), this.player.inBoat);
       syncDock(H.season, 'dSea', this.inventory.has('hourglass'), false);

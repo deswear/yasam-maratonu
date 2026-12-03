@@ -154,6 +154,16 @@ window.YasamDunya = window.YasamDunya || {};
       this.drawBenchesAndUmbrellas(ctx, game.world);
       this.drawForageables(ctx, game.world, now);
       this.drawInteractRings(ctx, game, now);
+      if (game.touchMove && game.touchMove.active && game.scene === 'world') {
+        const tx = game.touchMove.x, ty = game.touchMove.y;
+        const r = 13 + Math.sin(now * 8) * 3;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.82)'; ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.beginPath(); ctx.arc(tx, ty, 5, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
       this.drawWildlife(ctx, game.world, now);
       this.drawBoats(ctx, game.world, now);
       this.drawCars(ctx, game.world, nightAlpha > 0.14 || weather.id !== 'clear');
@@ -2082,6 +2092,14 @@ window.YasamDunya = window.YasamDunya || {};
       }
 
       // Draw Player walking inside the room!
+      if (game.touchMove && game.touchMove.active) {
+        const tx = game.touchMove.homeX, ty = game.touchMove.homeY;
+        const r = 11 + Math.sin(now * 8) * 2.5;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(tx, ty, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
       this.drawCharacter(ctx, hp, true, false, false, now);
 
       // Room border frame + cozy plaque neatly on the north wall (never clipped by top toast!)
